@@ -1,7 +1,7 @@
 /*
- * t28_jdump —— 只读打印 /dev/shmem/aimem_journal 中的有效条目（T28 用，对照旧持有者映射的 dev/ino）。
- * 同一槽位在两份副本都有效时取 seq 较大者，与驱动解码规则一致。输出行以 "JDUMP " 开头。
- * 不修改日志；驱动运行与否都可执行。
+ * t28_jdump - read-only print of the valid entries in /dev/shmem/aimem_journal (for T28, to compare against the old holder's mapped dev/ino).
+ * When both copies of a slot are valid, the larger seq wins, matching the driver's decode rule. Output lines start with "JDUMP ".
+ * Does not modify the journal; runs whether or not the driver is running.
  */
 #include <errno.h>
 #include <fcntl.h>

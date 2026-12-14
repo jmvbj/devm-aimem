@@ -1,13 +1,13 @@
 /*
- * t28_holder —— T28（PCI BAR 重启后块重叠检查）使用的持有者。
+ * t28_holder - the holder used by T28 (PCI BAR post-restart block-overlap check).
  *
- *   t28_holder <tag 十六进制 1 字节> <mb> <block_kb> <seconds>
+ *   t28_holder <tag, 1 hex byte> <mb> <block_kb> <seconds>
  *
- * 行为：经 libaimem 建一个固定大小的 arena（层级由运行身份决定，与 aimem_demo stubborn 相同），
- * 用 tag 写满整个区域，打印每个块的：虚拟地址、物理地址（mem_offset64）、映射对象的 dev/ino
- * （/proc/self/as 的 DCMD_PROC_MAPINFO），之后每秒抽查每个 4 KiB 页的首尾两个字：
- * 内容不再是自己写入的值就打印一次 CORRUPT（状态变化时才打印），恢复也打印。
- * 结束时打印 FINAL 一行。本程序从不重写数据：区域被别人改写或清零，只会被如实观察到。
+ * Behavior: build a fixed-size arena via libaimem (the tier is decided by the run identity, as with aimem_demo stubborn),
+ * fill the whole region with tag, and print for each block: virtual address, physical address (mem_offset64), and the mapped object's dev/ino
+ * (from /proc/self/as DCMD_PROC_MAPINFO); then once a second it spot-checks the first and last word of each 4 KiB page:
+ * if the content is no longer the value it wrote, it prints CORRUPT once (only on a state change), and prints recovery too.
+ * At the end it prints a FINAL line. This program never rewrites its data: if the region is overwritten or zeroed by another party, that is only observed faithfully.
  */
 #define _QNX_SOURCE
 #include <devctl.h>
@@ -29,7 +29,7 @@ static void fill(volatile uint64_t *p, size_t bytes, uint8_t tag) {
     for (size_t i = 0; i < bytes / 8; i++) p[i] = word_of(tag, i);
 }
 
-/* 抽查每页首尾两个字；返回不符的字数，第一个不符处写入 *off、*got */
+/* spot-check the first and last word of each page; return the number of mismatching words, writing the first mismatch into *off, *got */
 static size_t check(const volatile uint64_t *p, size_t bytes, uint8_t tag, size_t *off, uint64_t *got) {
     size_t bad = 0;
     for (size_t pg = 0; pg < bytes; pg += 4096) {
@@ -45,7 +45,7 @@ static size_t check(const volatile uint64_t *p, size_t bytes, uint8_t tag, size_
     return bad;
 }
 
-/* 读取本进程映射表；成功返回 EOK，*out 由调用者 free */
+/* read this process's mapping table; returns EOK on success, *out freed by the caller */
 static int read_maps(procfs_mapinfo **out, int *nout) {
     int fd = open("/proc/self/as", O_RDONLY);
     if (fd < 0) return errno;
@@ -102,7 +102,7 @@ int main(int argc, char **argv) {
     free(mi);
 
     int corrupt = 0, transitions = 0;
-    int last_src = -1;   /* 损坏期间最近一次观察到的内容来源 tag，变化时再打印一行 */
+    int last_src = -1;   /* the most recently observed content-source tag during corruption; print another line only when it changes */
     for (unsigned long t = 1; t <= secs; t++) {
         sleep(1);
         size_t off = 0;
@@ -112,14 +112,14 @@ int main(int argc, char **argv) {
             corrupt = bad != 0;
             transitions++;
             if (corrupt)
-                printf("[t28 %d tag=%02lx] t=%lus CORRUPT bad_words=%zu first_off=0x%zx got=0x%016llx expected=0x%016llx (内容来源 tag=%02llx)\n",
+                printf("[t28 %d tag=%02lx] t=%lus CORRUPT bad_words=%zu first_off=0x%zx got=0x%016llx expected=0x%016llx (content source tag=%02llx)\n",
                        pid, tag, t, bad, off, (unsigned long long)got, (unsigned long long)word_of((uint8_t)tag, off / 8), (unsigned long long)(got >> 56));
             else printf("[t28 %d tag=%02lx] t=%lus integrity restored\n", pid, tag, t);
             last_src = corrupt ? (int)(got >> 56) : -1;
         } else if (corrupt && (int)(got >> 56) != last_src) {
             last_src = (int)(got >> 56);
             transitions++;
-            printf("[t28 %d tag=%02lx] t=%lus 损坏区域的内容来源变化: first_off=0x%zx got=0x%016llx (内容来源 tag=%02x)\n", pid, tag, t, off,
+            printf("[t28 %d tag=%02lx] t=%lus corrupted region content source changed: first_off=0x%zx got=0x%016llx (content source tag=%02x)\n", pid, tag, t, off,
                    (unsigned long long)got, last_src);
         }
     }

@@ -1,15 +1,15 @@
 /*
- * journal_poke —— 驱动停机时直接破坏 /aimem_journal 的测试工具（T23，需求 8.5）
+ * journal_poke - a test tool that directly corrupts /aimem_journal while the driver is down (T23, requirement 8.5)
  *
- *   journal_poke a [slot|hdr]   破坏副本 A 的一处：指定槽位的条目，或 "hdr" 表示副本 A 的头部；
- *                               缺省取第一个有效条目（两份校验均通过且字节数大于 0）
- *   journal_poke b [slot]       同一条目的两份副本都破坏；缺省同上自动选择
- *   journal_poke c              两份头部都破坏
+ *   journal_poke a [slot|hdr]   corrupt one spot in copy A: the entry at the given slot, or "hdr" for copy A's header;
+ *                               default is the first valid entry (both checksums pass and byte count > 0)
+ *   journal_poke b [slot]       corrupt both copies of the same entry; default auto-selected as above
+ *   journal_poke c              corrupt both headers
  *
- * 必须以 root 运行，且驱动已停止（否则驱动持有映射，写入会与驱动的日志更新交错）。
- * 破坏方式：翻转目标结构中的一个字节，不重算校验值，因此解码时校验必然失败。
- * 输出以 "JPOKE " 开头的行，便于脚本用 grep 提取；bytes= 为被破坏条目的字节数，供 T23 与
- * recovery 行的 unattributed 比对。
+ * Must run as root with the driver stopped (otherwise the driver holds the mapping and writes interleave with the driver's journal updates).
+ * Method: flip one byte in the target structure without recomputing the checksum, so the decode checksum necessarily fails.
+ * Output lines start with "JPOKE " so scripts can grep them; bytes= is the corrupted entry's byte count, for T23 to
+ * compare against the unattributed on the recovery line.
  */
 #include <errno.h>
 #include <fcntl.h>
@@ -24,27 +24,27 @@
 
 #include "journal.h"
 
-/* 条目在该副本中是否有效：标记位正确且校验通过 */
+/* whether the entry is valid in this copy: the flag is correct and the checksum passes */
 static int entry_ok(const jnl_entry_t *e) {
     return e->valid == JNL_ENTRY_VALID && e->crc == jnl_entry_crc(e);
 }
 
-/* 翻转结构中偏移 off 处的一个字节（异或 0x5A，保证内容必然改变） */
+/* flip one byte at offset off in the structure (XOR 0x5A, so the content is guaranteed to change) */
 static void flip_byte(void *base, size_t off) {
     ((uint8_t *)base)[off] ^= 0x5A;
 }
 
-/* 在条目内选择被翻转的位置：bytes 字段首字节，校验覆盖该字段 */
+/* choose the flip position within the entry: the first byte of the bytes field, which the checksum covers */
 static void poke_entry(jnl_entry_t *e) {
     flip_byte(e, offsetof(jnl_entry_t, bytes));
 }
 
-/* 头部：翻转 total_bytes[0] 首字节，校验覆盖该字段 */
+/* header: flip the first byte of total_bytes[0], which the checksum covers */
 static void poke_header(jnl_header_t *h) {
     flip_byte(h, offsetof(jnl_header_t, total_bytes));
 }
 
-/* 解析槽位号，非法时返回 -1 */
+/* parse a slot number, -1 if invalid */
 static int parse_slot(const char *s) {
     char *end = NULL;
     errno = 0;
@@ -53,7 +53,7 @@ static int parse_slot(const char *s) {
     return (int)v;
 }
 
-/* 自动选择第一个有效条目：A、B 两份都校验通过且字节数大于 0；找不到返回 -1 */
+/* auto-select the first valid entry: both A and B pass the checksum and byte count > 0; -1 if none */
 static int pick_slot(const jnl_file_t *f) {
     for (uint32_t i = 0; i < JNL_SLOTS; i++)
         if (entry_ok(&f->copy[0].e[i]) && entry_ok(&f->copy[1].e[i]) && f->copy[0].e[i].bytes > 0)
@@ -82,10 +82,10 @@ int main(int argc, char **argv) {
         return 1;
     }
     jnl_file_t *f = mmap(NULL, sizeof(jnl_file_t), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    close(fd);   /* 映射建立后不再需要描述符 */
+    close(fd);   /* the descriptor is no longer needed once the mapping is set up */
     if (f == MAP_FAILED) { perror("journal_poke: mmap"); return 1; }
 
-    /* 破坏前先汇总当前可读条目，供脚本比对 */
+    /* before corrupting, summarize the currently readable entries for the script to compare */
     uint32_t nvalid = 0;
     uint64_t sum[JNL_TIERS] = {0, 0};
     for (uint32_t i = 0; i < JNL_SLOTS; i++) {
@@ -118,7 +118,7 @@ int main(int argc, char **argv) {
                 fprintf(stderr, "journal_poke: slot %d is not a valid entry in the required copies\n", slot);
                 rc = 1;
             } else {
-                /* 先记录被破坏条目的信息，再动手 */
+                /* record the entry's info before corrupting it */
                 printf("JPOKE mode=%c target=entry slot=%d copies=%s kind=%u tier=%u pid=%d bytes=%llu\n", mode, slot,
                        mode == 'a' ? "A" : "A+B", a->kind, a->tier, (int)a->pid, (unsigned long long)a->bytes);
                 poke_entry(a);

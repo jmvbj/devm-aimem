@@ -1,12 +1,12 @@
 /*
- * 混合方案前置验证：工作内存块的句柄（创建后从未被使用）在块被收回时，名额能否归还？
+ * Hybrid-approach pre-check: when a block is reclaimed, is the slot for its (never-used) working-memory block handle returned?
  *
- * 本进程充当驱动（句柄创建者），把自身 RLIMIT_SHM_HANDLES_NP 压到 4；
- * fork 出一个一直活着、从不映射的接收者。每轮：新建一个可吊销块 -> 给接收者建句柄 -> 收回块。
- * 若收回方式不能归还名额，第 5 轮起 shm_create_handle 会报 EAGAIN。
- *   A: shm_revoke(fd, pid) 后 close(fd)     （驱动 arena_trim + block_release 的实际顺序）
- *   B: 只 shm_revoke，不关闭 fd
- *   C: 只 close(fd)，不吊销                  （对照）
+ * This process acts as the driver (the handle creator), lowering its own RLIMIT_SHM_HANDLES_NP to 4;
+ * it forks a recipient that stays alive and never maps. Each round: create a revocable block -> make a handle for the recipient -> reclaim the block.
+ * If the reclaim method does not return the slot, shm_create_handle returns EAGAIN from round 5 on.
+ *   A: shm_revoke(fd, pid) then close(fd)     (the actual order of the driver's arena_trim + block_release)
+ *   B: shm_revoke only, do not close fd
+ *   C: close(fd) only, no revoke                 (control)
  */
 #define _QNX_SOURCE
 #include <errno.h>
@@ -20,7 +20,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#define BLK 4096u   /* 句柄语义与块大小无关；用 4 KB 避免 B 方式同时持有 1000 个对象耗尽内存 */
+#define BLK 4096u   /* handle semantics are independent of block size; use 4 KB so method B holding 1000 objects at once does not exhaust memory */
 #define ROUNDS 1000
 
 static int make_block(void) {
@@ -30,7 +30,7 @@ static int make_block(void) {
     return fd;
 }
 
-/* 返回成功轮数；mode: 'A' 'B' 'C' */
+/* returns the number of successful rounds; mode: 'A' 'B' 'C' */
 static int run(char mode, pid_t peer, int *first_err) {
     int kept[ROUNDS];
     int nkept = 0, ok = 0;
@@ -48,7 +48,7 @@ static int run(char mode, pid_t peer, int *first_err) {
         if (mode == 'A' || mode == 'B') {
             if (shm_revoke(fd, peer) != 0) { *first_err = errno; break; }
         }
-        if (mode == 'B') kept[nkept++] = fd;   /* 保持对象存活 */
+        if (mode == 'B') kept[nkept++] = fd;   /* keep the object alive */
         else close(fd);
     }
     for (int i = 0; i < nkept; i++) close(kept[i]);
@@ -58,28 +58,28 @@ static int run(char mode, pid_t peer, int *first_err) {
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0);
     pid_t peer = fork();
-    if (peer == 0) { for (;;) pause(); }   /* 活着，从不映射 */
+    if (peer == 0) { for (;;) pause(); }   /* alive, never maps */
     if (peer < 0) { perror("fork"); return 1; }
 
     struct rlimit rl;
     if (getrlimit(RLIMIT_SHM_HANDLES_NP, &rl) != 0) { perror("getrlimit"); return 1; }
     rl.rlim_cur = 4;
     if (setrlimit(RLIMIT_SHM_HANDLES_NP, &rl) != 0) { perror("setrlimit"); return 1; }
-    printf("句柄上限压到 4，接收者 pid=%d 存活且从不映射，每种方式 %d 轮\n", (int)peer, ROUNDS);
+    printf("handle limit lowered to 4; recipient pid=%d alive and never mapping, %d rounds per method\n", (int)peer, ROUNDS);
 
     int fail = 0;
-    const char *desc[3] = {"A 吊销后关闭", "B 只吊销不关闭", "C 只关闭不吊销（对照）"};
+    const char *desc[3] = {"A revoke then close", "B revoke only, no close", "C close only, no revoke (control)"};
     const char modes[3] = {'A', 'B', 'C'};
     int res[3];
     for (int m = 0; m < 3; m++) {
         int e = 0;
         res[m] = run(modes[m], peer, &e);
-        printf("%s: 成功 %d/%d 轮%s%s\n", desc[m], res[m], ROUNDS, e ? "，停止原因 " : "", e ? strerror(e) : "");
+        printf("%s: %d/%d rounds succeeded%s%s\n", desc[m], res[m], ROUNDS, e ? ", stopped because " : "", e ? strerror(e) : "");
     }
-    /* 混合方案只要求 A 能归还名额（驱动收回块时正是 A 的顺序） */
+    /* the hybrid approach only requires A to return the slot (A is exactly the order the driver uses when reclaiming a block) */
     if (res[0] != ROUNDS) fail++;
     kill(peer, SIGKILL);
     waitpid(peer, NULL, 0);
-    printf("RESULT %s（判定只看 A；B、C 仅供记录）\n", fail ? "FAIL" : "PASS");
+    printf("RESULT %s (the verdict looks at A only; B and C are for the record)\n", fail ? "FAIL" : "PASS");
     return fail ? 1 : 0;
 }
