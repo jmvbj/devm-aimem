@@ -1,4 +1,16 @@
-# devm-aimem: memory governance for on-device AI on QNX 8.0
+
+# devm-aimem — memory governance for on-device AI on QNX 8.0
+
+
+**A QNX 8.0 kernel-level driver built for one job: governing memory among on-device AI models.**
+General-purpose allocators treat every buffer alike. `devm-aimem` is shaped around how AI models
+actually use memory on an automotive SoC — read-only weights shared zero-copy, a KV cache that grows
+and must be clawed back, a safety model that needs a guaranteed reserve — and enforces that with QNX's
+own revocable shared memory, handles, and resource-manager mechanisms.
+
+
+---
+
 
 `devm-aimem` is a QNX 8.0 resource manager (`/dev/aimem`) that decides who gets memory when several
 AI models share one SoC with hard real-time software. A cockpit language model can grow its KV cache
