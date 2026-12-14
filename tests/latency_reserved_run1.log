@@ -1,0 +1,20 @@
+[load] yolo id=1 fnv=0x1CFE6B13A53DF6DC
+[load] llm id=2 fnv=0x1CFE6B13A53DF6DC
+vault   used=32/64 MiB  models=2
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+model   id=1 yolo             tier=safety size=16 MiB ws_used=0/16 MiB ready_blocks=8
+model   id=2 llm              tier=background size=16 MiB ws_used=0/0 MiB ready_blocks=0
+### reserved path (model 1, pre-created blocks), 5 runs of 16 MiB
+[safety 827621399] tier=1 granted 16 MiB in 0.1 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 827641879] tier=1 granted 16 MiB in 0.2 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 827662359] tier=1 granted 16 MiB in 0.1 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 827682839] tier=1 granted 16 MiB in 0.4 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 827703319] tier=1 granted 16 MiB in 0.2 ms (held by driver 0 ms, reclaimed 0 blocks)
+vault   used=32/64 MiB  models=2
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+model   id=1 yolo             tier=safety size=16 MiB ws_used=0/16 MiB ready_blocks=8
+model   id=2 llm              tier=background size=16 MiB ws_used=0/0 MiB ready_blocks=0
+### unreserved burst path, 16 MiB
+[safety 827740183] tier=1 granted 16 MiB in 50.8 ms (held by driver 0 ms, reclaimed 0 blocks)
+### reservation exhausted: model 1 asks 18 MiB
+[safety 827752471] request 18 MiB FAILED: Not enough memory (0.0 ms)

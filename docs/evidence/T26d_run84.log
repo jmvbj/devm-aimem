@@ -1,0 +1,54 @@
+# T26d: PCI BAR 后端整机重启
+Sun Dec 13 18:30:36 CST 2026
+驱动配置: /data/aimem_pcibar.conf
+QEMU 重置计数(开始): 168
+
+## 1 重启前：驱动 + 后台持有者 8 MiB + 安全层持有者 16 MiB（均写 0x5A 填充）
+驱动就绪等待 1 s
+[stubborn 761877] tier=0 holds 8 MiB for 900 s, ignoring pressure
+[stubborn 761878] tier=1 holds 16 MiB for 900 s, ignoring pressure
+[devm-aimem] journal: created new
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (20/48 blocks in use)
+pool    total=96 MiB  safety_used=32  background_used=8  free=56 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+nrw-------  3 root root 224400 2026-12-13 10:30 /dev/shmem/aimem_journal
+重启前: device memory 128 MiB, non-zero 4 KiB pages: 14336 (safety pattern 0x5A: 14336)
+
+## 2 硬复位（QEMU 监视器 system_reset，驱动与持有者未经关机流程）
+QEMU 重置计数(重启后): 176
+--- 重启后（驱动尚未启动）客户机状态
+CPU:X86_64 Release:8.0.0  FreeMem:1862MB/2047MB BootTime:Dec 13 10:30:42 UTC 2026
+--- /dev/shmem
+total 0
+dr-xr-xr-x  2 root root 0 2026-12-13 10:30 pci
+dr-xr-xr-x  2 root root 0 2026-12-13 10:30 slogger2
+--- 旧持有者与驱动进程
+     pid tid name                         prio STATE          Blocked                     
+     pid tid name                         prio STATE          Blocked                     
+ls: /dev/aimem: No such file or directory
+重启后、驱动启动前: device memory 128 MiB, non-zero 4 KiB pages: 14336 (safety pattern 0x5A: 14336)
+
+## 3 重启后启动驱动（同一配置）
+驱动就绪等待 1 s
+--- 驱动日志
+[devm-aimem] arena backend: PCI 1af4:1110 BAR2 @0xf0000000, 48 blocks of 2048 KiB (zeroed on release)
+[devm-aimem] journal: created new
+[devm-aimem] pci-bar: 0 blocks quarantined for surviving old holders, 48 zeroed and free
+[devm-aimem] ready at /dev/aimem  pool=96 MiB block=2048 KiB safety_reserved=32 MiB grace=50 ms
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/48 blocks in use)
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+驱动启动后: device memory 128 MiB, non-zero 4 KiB pages: 8192 (safety pattern 0x5A: 8192)
+--- 启动后在新驱动上建 arena 并读回：确认可用且不含旧内容
+[stubborn 618517] tier=0 holds 8 MiB for 2 s, ignoring pressure
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/48 blocks in use)
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+### T26d END

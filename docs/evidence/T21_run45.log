@@ -1,0 +1,17 @@
+# T21: weights need no handle; unused block handles are returned on release; safety still served
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sat Dec 12 14:51:21 UTC 2026
+
+[remap] one connection mapped 'calib' 200 of 200 times
+[churn pid 164184089] 600 of 600 rounds ok, 4800 block handles issued and never used
+mmap    weights maps=205 refused=7 (no handles); arena blocks use handles, limit=4096
+[safety 164212761] tier=1 granted 48 MiB in 20.6 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 164225049] tier=1 granted 16 MiB in 0.2 ms (held by driver 0 ms, reclaimed 0 blocks)
+[weights] calib mapped RO 65536 bytes at 3ca0783000, checksum MATCH
+[weights] write attempt in child: killed by SIGSEGV (blocked)
+[weights] checksum after attempt: unchanged
+[hoardw pid 164134928] 100 connections x 8 requests: 800 lookups granted, 0 refused (EAGAIN), 0 other errors
+[hoardw pid 164134933] 100 connections x 8 requests: 800 lookups granted, 0 refused (EAGAIN), 0 other errors
+[hoardw pid 164134935] 100 connections x 8 requests: 800 lookups granted, 0 refused (EAGAIN), 0 other errors
+[hoardw pid 164134936] 100 connections x 8 requests: 800 lookups granted, 0 refused (EAGAIN), 0 other errors
+[hoardw pid 164139030] 100 connections x 8 requests: 800 lookups granted, 0 refused (EAGAIN), 0 other errors

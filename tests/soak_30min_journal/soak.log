@@ -1,0 +1,20 @@
+07:16:06 driver started pid=729090
+07:16:07 soak start: 30 min, idle free=1784MB
+07:18:40 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1784MB (idle 1784MB) driver_fds=15
+07:21:11 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1783MB (idle 1784MB) driver_fds=15
+07:23:40 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1782MB (idle 1784MB) driver_fds=15
+07:26:13 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1784MB (idle 1784MB) driver_fds=15
+07:26:15 driver started pid=34103298
+07:26:15 driver restarted after 566 actions
+07:28:40 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1782MB (idle 1784MB) driver_fds=15
+07:31:10 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1784MB (idle 1784MB) driver_fds=15
+07:33:40 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1783MB (idle 1784MB) driver_fds=15
+07:36:12 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1783MB (idle 1784MB) driver_fds=15
+07:36:15 driver started pid=66834453
+07:36:15 driver restarted after 1119 actions
+07:38:40 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1783MB (idle 1784MB) driver_fds=15
+07:41:10 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1783MB (idle 1784MB) driver_fds=15
+07:43:40 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1783MB (idle 1784MB) driver_fds=15
+07:46:08 QUIET yes bg=0 safety=16777216 committed=16777216 arenas=0 held=0 free=1783MB (idle 1784MB) driver_fds=15
+07:46:16 soak end: 1664 actions, quiet-check failures=0
+### SOAK END actions=1664 quiet_fail=0

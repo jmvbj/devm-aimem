@@ -1,0 +1,14 @@
+# T03: read-only weights
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sat Dec 12 12:43:35 UTC 2026
+
+[weights] yolo mapped RO 16777216 bytes at 2a1112d000, checksum MATCH
+[weights] write attempt in child: killed by SIGSEGV (blocked)
+[weights] checksum after attempt: unchanged
+[raw] T06 shm_open_handle on NOFD handle: Operation not permitted
+[raw] T03 map read-only handle with PROT_WRITE: Permission denied
+[raw] T04 map one page beyond the model: Invalid argument
+[raw] T04 map with offset shifted past the model start: Invalid argument
+[raw] correct read-only mapping: OK
+[raw] reuse of an already used handle: No such process
+[raw] RESULT PASS

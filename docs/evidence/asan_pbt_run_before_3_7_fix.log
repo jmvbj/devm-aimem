@@ -1,0 +1,13 @@
+# 主机侧 sanitizer 检查: journal.c / recovery.c + 全部属性测试
+Sun Dec 13 16:24:03 CST 2026
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+库: build/host-asan/libaimem_logic.so
+已插桩符号数 (__asan_*): 17  (__ubsan_*): 4
+LD_PRELOAD=/usr/lib/gcc/x86_64-linux-gnu/13/libasan.so  ASAN_OPTIONS=detect_leaks=0:abort_on_error=0:halt_on_error=1  UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
+--- 阴性对照: 故意越界读，确认 ASan 确实在监视（预期报 ERROR: AddressSanitizer）
+==360944==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000019 at pc 0x5ed9b27fd20f bp 0x7fff364dd3a0 sp 0x7fff364dd390
+READ of size 1 at 0x502000000019 thread T0
+--- 正式运行
+..................................                                       [100%]
+34 passed in 69.69s (0:01:09)
+pytest 退出码: 0

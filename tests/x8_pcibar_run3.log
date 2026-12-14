@@ -1,0 +1,34 @@
+[devm-aimem] arena backend: PCI 1af4:1110 BAR2 @0xf0000000, 48 blocks of 2048 KiB (zeroed on release)
+[devm-aimem] manifest: model yolo id=1 tier=safety fnv=0x1cfe6b13a53df6dc
+[devm-aimem] manifest: model llm id=2 tier=background fnv=0x077d2ec9ad41cfaf
+[devm-aimem] manifest: asset hdmap id=3 read-only fnv=0x59cf3a4c78c67520 readers=restricted
+[devm-aimem] manifest: asset calib id=4 read-only fnv=0x413bb084cdf1504f
+[devm-aimem] selftest: posix_spawn -> Operation not permitted
+[devm-aimem] selftest: physical memory map -> Operation not permitted
+[devm-aimem] selftest: I/O privilege -> Operation not permitted
+[devm-aimem] ready at /dev/aimem  pool=96 MiB block=2048 KiB safety_reserved=32 MiB grace=50 ms
+devm-aimem  abi=0x00020000  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/48 blocks in use)
+vault   used=28/64 MiB  models=4
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+after start: device memory 128 MiB, non-zero 4 KiB pages: 0 (safety pattern 0x5A: 0)
+devm-aimem  abi=0x00020000  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (40/48 blocks in use)
+pool    total=96 MiB  safety_used=16  background_used=64  free=16 MiB
+LLM holds 64 MiB: device memory 128 MiB, non-zero 4 KiB pages: 16383 (safety pattern 0x5A: 0)
+[safety 2252823] tier=1 granted 48 MiB in 4.3 ms (held by driver 3 ms, reclaimed 0 blocks)
+devm-aimem  abi=0x00020000  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (48/48 blocks in use)
+pool    total=96 MiB  safety_used=64  background_used=32  free=0 MiB
+events  notified=2 yielded_blocks=16 forced_blocks=0 ocb_reclaims=0 oom=1 denied=0 held=0
+safety holds 48 MiB, LLM shrank: device memory 128 MiB, non-zero 4 KiB pages: 20479 (safety pattern 0x5A: 12288)
+[llm 2187286] PRESSURE: keep 48 MiB (deadline 49 ms) -> context truncated 64 -> 48 MiB
+[llm 2187286] PRESSURE: keep 32 MiB (deadline 49 ms) -> context truncated 48 -> 32 MiB
+[llm 2187286] done: context=64 MiB pressure_events=2 faults=0 head_intact=yes
+devm-aimem  abi=0x00020000  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/48 blocks in use)
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+everything released: device memory 128 MiB, non-zero 4 KiB pages: 0 (safety pattern 0x5A: 0)
+[safety 2416659] tier=1 granted 32 MiB in 53.2 ms (held by driver 51 ms, reclaimed 0 blocks)
+[llm 2396182] FAULT (signal 11): memory was revoked by the driver
+pool    total=96 MiB  safety_used=16  background_used=16  free=64 MiB
+devm-aimem  abi=0x00020000  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/48 blocks in use)
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+events  notified=3 yielded_blocks=16 forced_blocks=4 ocb_reclaims=1 oom=2 denied=0 held=0
+after forced revoke and kill -9: device memory 128 MiB, non-zero 4 KiB pages: 0 (safety pattern 0x5A: 0)

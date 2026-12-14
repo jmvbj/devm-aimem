@@ -1,0 +1,50 @@
+# T29: 旧版日志文件兼容
+配置: /data/aimem_pcibar.conf
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 11:58:46 UTC 2026
+
+## A 段：旧大小全零文件
+旧文件大小: 221328 字节
+--- 驱动日志 journal 行
+[devm-aimem] journal: size 221328 != 224400 (format changed), reinitialised, lost_count=1
+[devm-aimem] pci-bar: 0 blocks quarantined for surviving old holders, 0 zeroed and free, 48 unconfirmed blocks quarantined (journal untrusted, allocation paused)
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 bar_alloc_paused=1 bar_refused=1 journal_lost=1(unacked)
+重建后文件大小: 224400 字节（新版应为 224400）  journal_lost=1（应为 1）
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=0
+level: ack 前=critical（应为 critical） ack 后=normal（应不是 critical）
+--- 第二次重启（新版文件）驱动日志 journal 行
+[devm-aimem] journal: decoded 0 entries, 0 corrupt, legacy=0/0 unattributed=0/0
+第二次重启后 journal_lost=1（应仍为 1，不重复累加）
+判定 A: 1
+
+## B 段：旧大小、含旧版魔数与 version=1 头外观的文件
+旧文件大小: 221328 字节
+--- 驱动日志 journal 行
+[devm-aimem] journal: size 221328 != 224400 (format changed), reinitialised, lost_count=1
+[devm-aimem] pci-bar: 0 blocks quarantined for surviving old holders, 0 zeroed and free, 48 unconfirmed blocks quarantined (journal untrusted, allocation paused)
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 bar_alloc_paused=1 bar_refused=1 journal_lost=1(unacked)
+重建后文件大小: 224400 字节（新版应为 224400）  journal_lost=1（应为 1）
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=0
+level: ack 前=critical（应为 critical） ack 后=normal（应不是 critical）
+--- 第二次重启（新版文件）驱动日志 journal 行
+[devm-aimem] journal: decoded 0 entries, 0 corrupt, legacy=0/0 unattributed=0/0
+第二次重启后 journal_lost=1（应仍为 1，不重复累加）
+判定 B: 1
+
+### T29 SUMMARY pass=2/2

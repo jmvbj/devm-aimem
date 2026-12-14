@@ -1,0 +1,83 @@
+# T24: 日志槽位占满
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 08:44:23 UTC 2026
+
+## W 段：权重槽位（64 个），同时 66 个进程
+W 段配置: /data/aimem.conf
+成功映射: 64  失败: 2
+失败原因样本:
+      2 [hold] map failed: Resource temporarily unavailable
+--- aimemctl status（持有期间）
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=system RAM
+vault   used=28/64 MiB  models=4
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+mmap    weights maps=64 refused=0 (no handles); arena blocks use handles, limit=4096
+safety  reserved=32 MiB  committed=16 MiB
+events  notified=0 yielded_blocks=0 forced_blocks=0 ocb_reclaims=0 oom=0 denied=0 held=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+model   id=1 yolo             tier=safety size=16384 KiB ws_used=0/16 MiB ready_blocks=8
+model   id=2 llm              tier=background size=8192 KiB ws_used=0/0 MiB ready_blocks=0
+asset   id=3 hdmap            tier=- size=4096 KiB ws_used=0/0 MiB ready_blocks=0 readers=restricted
+asset   id=4 calib            tier=- size=64 KiB ws_used=0/0 MiB ready_blocks=0
+--- slog2 审计（JOURNAL）
+Dec 13 08:44:11.387             devm_aimem.9752578                aimem*     0  JOURNAL: created new
+Dec 13 08:44:16.985             devm_aimem.9830415                aimem*     0  JOURNAL: decoded entries=2 corrupt=0 legacy=8388608/0 unattributed=0/0
+Dec 13 08:44:24.153             devm_aimem.9998350                aimem*     0  JOURNAL: decoded entries=0 corrupt=0 legacy=0/0 unattributed=0/0
+Dec 13 08:44:26.488             devm_aimem.9998350                aimem      0  JOURNAL: no free weights slot, pid=10354771 request refused (EAGAIN)
+Dec 13 08:44:26.488             devm_aimem.9998350                aimem      0  JOURNAL: no free weights slot, pid=10358869 request refused (EAGAIN)
+审计条数(no free weights slot): 2
+--- 持有者退出后再映射一次
+[hold 10948623] yolo 16 MiB checksum MATCH
+槽位归还后新进程映射成功: 1
+
+## A 段：arena 槽位（128 个），同时 130 个后台 arena（每个 2 MiB）
+A 段配置: /data/aimem_slots.conf
+成功建立 arena: 64  失败: 66
+失败原因样本:
+     66  request 2 MiB FAILED: No space left on device
+--- aimemctl status（持有期间）
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=system RAM
+vault   used=28/64 MiB  models=4
+pool    total=400 MiB  safety_used=16  background_used=16  free=368 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+mmap    weights maps=0 refused=0 (no handles); arena blocks use handles, limit=4096
+safety  reserved=32 MiB  committed=16 MiB
+events  notified=0 yielded_blocks=0 forced_blocks=0 ocb_reclaims=0 oom=0 denied=0 held=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+model   id=1 yolo             tier=safety size=16384 KiB ws_used=0/16 MiB ready_blocks=8
+model   id=2 llm              tier=background size=8192 KiB ws_used=0/0 MiB ready_blocks=0
+asset   id=3 hdmap            tier=- size=4096 KiB ws_used=0/0 MiB ready_blocks=0 readers=restricted
+asset   id=4 calib            tier=- size=64 KiB ws_used=0/0 MiB ready_blocks=0
+arena   id=57 pid=11321432 tier=background prio=10 blocks=1 target=1
+arena   id=58 pid=11329604 tier=background prio=10 blocks=1 target=1
+arena   id=59 pid=11337818 tier=background prio=10 blocks=1 target=1
+arena   id=60 pid=11346011 tier=background prio=10 blocks=1 target=1
+arena   id=61 pid=11354184 tier=background prio=10 blocks=1 target=1
+arena   id=62 pid=11358302 tier=background prio=10 blocks=1 target=1
+arena   id=63 pid=11378757 tier=background prio=10 blocks=1 target=1
+arena   id=64 pid=11370570 tier=background prio=10 blocks=1 target=1
+--- slog2 审计（JOURNAL）
+Dec 13 08:44:16.985             devm_aimem.9830415                aimem*     0  JOURNAL: decoded entries=2 corrupt=0 legacy=8388608/0 unattributed=0/0
+Dec 13 08:44:24.153             devm_aimem.9998350                aimem*     0  JOURNAL: decoded entries=0 corrupt=0 legacy=0/0 unattributed=0/0
+Dec 13 08:44:26.488             devm_aimem.9998350                aimem      0  JOURNAL: no free weights slot, pid=10354771 request refused (EAGAIN)
+Dec 13 08:44:26.488             devm_aimem.9998350                aimem      0  JOURNAL: no free weights slot, pid=10358869 request refused (EAGAIN)
+Dec 13 08:45:03.788            devm_aimem.11005966                aimem*     0  JOURNAL: decoded entries=0 corrupt=0 legacy=0/0 unattributed=0/0
+审计条数(no free arena slot): 0
+--- 持有者退出后再建一个 arena
+[stubborn 12750863] tier=0 holds 2 MiB for 1 s, ignoring pressure
+槽位归还后新建 arena 成功: 1
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=system RAM
+vault   used=28/64 MiB  models=4
+pool    total=400 MiB  safety_used=16  background_used=0  free=384 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+mmap    weights maps=0 refused=0 (no handles); arena blocks use handles, limit=4096
+safety  reserved=32 MiB  committed=16 MiB
+events  notified=0 yielded_blocks=0 forced_blocks=0 ocb_reclaims=0 oom=0 denied=0 held=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+model   id=1 yolo             tier=safety size=16384 KiB ws_used=0/16 MiB ready_blocks=8
+model   id=2 llm              tier=background size=8192 KiB ws_used=0/0 MiB ready_blocks=0
+asset   id=3 hdmap            tier=- size=4096 KiB ws_used=0/0 MiB ready_blocks=0 readers=restricted
+asset   id=4 calib            tier=- size=64 KiB ws_used=0/0 MiB ready_blocks=0
+
+### T24 SUMMARY W_ok=64 W_fail=2 W_audit=2 W_reuse=1 A_ok=64 A_fail=66 A_audit=0 A_reuse=1

@@ -1,0 +1,7 @@
+[raw] T06 shm_open_handle on NOFD handle: Operation not permitted
+[raw] T03 map read-only handle with PROT_WRITE: Permission denied
+[raw] T04 map one page beyond the model: Invalid argument
+[raw] T04 map with offset shifted past the model start: Invalid argument
+[raw] correct read-only mapping: OK
+[raw] reuse of an already used handle: No such process
+[raw] RESULT PASS

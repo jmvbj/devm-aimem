@@ -1,0 +1,10 @@
+# T20: allocation latency from the safety reservation
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 08:16:41 UTC 2026
+
+[safety 3477518] tier=1 granted 16 MiB in 0.2 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 3497998] tier=1 granted 16 MiB in 0.1 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 3518478] tier=1 granted 16 MiB in 0.2 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 3538958] tier=1 granted 16 MiB in 0.4 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 3559438] tier=1 granted 16 MiB in 0.2 ms (held by driver 0 ms, reclaimed 0 blocks)
+max=0.4 ms

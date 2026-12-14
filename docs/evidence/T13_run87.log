@@ -1,0 +1,7 @@
+# T13: identity and authorization
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 10:45:09 UTC 2026
+
+[weights] map FAILED: Permission denied
+[load] evil FAILED: Permission denied
+[safety 11190293] tier=0 granted 2 MiB in 0.5 ms (held by driver 0 ms, reclaimed 0 blocks)

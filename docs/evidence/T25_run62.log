@@ -1,0 +1,36 @@
+# T25: arena 日志槽位占满（三代旧条目累计）
+配置: /data/aimem_slots_tymem.conf
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 08:11:28 UTC 2026
+
+## 第 1 代：64 个安全层持有者
+建立成功: 64  失败: 0
+active_arenas=64
+## 第 2 代：重启后旧条目应为 64；再建 64 个安全层持有者
+[devm-aimem] journal: decoded 64 entries, 0 corrupt, legacy=0/134217728 unattributed=0/0
+pool    total=400 MiB  safety_used=16  background_used=0  free=256 MiB
+recovery legacy_safety=134217728 legacy_bg=0 unattributed=0 holders=64 cleared=0 killed=0 journal_lost=0
+建立成功: 64  失败: 0
+失败原因样本:
+pool    total=400 MiB  safety_used=144  background_used=0  free=128 MiB
+recovery legacy_safety=134217728 legacy_bg=0 unattributed=0 holders=64 cleared=0 killed=0 journal_lost=0
+## 第 3 代：重启后旧条目应为 128，arena 槽位全被占用
+[devm-aimem] journal: decoded 128 entries, 0 corrupt, legacy=0/268435456 unattributed=0/0
+pool    total=400 MiB  safety_used=16  background_used=0  free=128 MiB
+recovery legacy_safety=268435456 legacy_bg=0 unattributed=0 holders=128 cleared=0 killed=0 journal_lost=0
+--- 后台层新建 arena（2 MiB）
+[stubborn 11714694] request 2 MiB FAILED: Resource temporarily unavailable
+--- 安全层新建 arena（2 MiB）
+[stubborn 11726982] request 2 MiB FAILED: Resource temporarily unavailable
+--- 权重槽位独立，仍可映射权重
+[hold 11739270] yolo 16 MiB checksum MATCH
+审计条数(no free arena slot): 2
+Dec 13 08:12:29.865            devm_aimem.11673615                aimem      0  JOURNAL: no free arena slot, pid=11714694 request refused (EAGAIN)
+Dec 13 08:12:29.874            devm_aimem.11673615                aimem      0  JOURNAL: no free arena slot, pid=11726982 request refused (EAGAIN)
+--- 结束其中一个旧持有者（kill -9）后再试
+被结束的持有者 pid=10395664
+pool    total=400 MiB  safety_used=16  background_used=0  free=130 MiB
+recovery legacy_safety=266338304 legacy_bg=0 unattributed=0 holders=127 cleared=1 killed=0 journal_lost=0
+[stubborn 11837456] tier=0 holds 2 MiB for 2 s, ignoring pressure
+释放一个槽位后新建 arena 成功: 1
+### T25 SUMMARY g1_ok=64 g2_ok=64 audit=2 reuse=1

@@ -1,0 +1,665 @@
+# T22: driver kill -9 + restart: stubborn background holder killed, safety holder kept, cooperating client untouched, exited holder cleared
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 10:01:00 UTC 2026
+
+pids: A(background stubborn)=44425238 B(safety stubborn)=44425239 C(d8_client)=44425240 E(exits early)=44425243
+--- before driver kill
+pool    total=96 MiB  safety_used=32  background_used=32  free=32 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+E exited while driver was down
+pid 44425238 alive while driver down
+pid 44425239 alive while driver down
+pid 44425240 alive while driver down
+--- driver restarted +1 s (inside Recovery_Grace)
+pool    total=96 MiB  safety_used=16  background_used=8  free=32 MiB
+recovery legacy_safety=16777216 legacy_bg=25165824 unattributed=0 holders=3 cleared=1 killed=0 journal_lost=0
+holders=3
+legacy_bytes_background=25165824
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=1
+killed=0
+journal_lost=0
+lost_unacked=0
+--- after Recovery_Grace
+pool    total=96 MiB  safety_used=16  background_used=8  free=56 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=4 killed=1 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=4
+killed=1
+journal_lost=0
+lost_unacked=0
+--- restart +9 s
+pool    total=96 MiB  safety_used=16  background_used=8  free=56 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=4 killed=1 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=4
+killed=1
+journal_lost=0
+lost_unacked=0
+alive after grace: A=0 B=1 C=1
+--- after cooperating client C exited
+pool    total=96 MiB  safety_used=16  background_used=0  free=64 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=4 killed=1 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=4
+killed=1
+journal_lost=0
+lost_unacked=0
+--- after safety holder B exited
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=5 killed=1 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=5
+killed=1
+journal_lost=0
+lost_unacked=0
+--- slog2info RECOVERY records
+Dec 13 08:54:22.652              devm_aimem.851987                aimem      0  RECOVERY: pid=745486 map table read failed, treated as holding
+Dec 13 08:54:22.652              devm_aimem.851987                aimem      0  RECOVERY: decision=WAIT pid=745486 tier=background bytes=8388608 identity=match maps=error
+Dec 13 08:54:22.652              devm_aimem.851987                aimem      0  RECOVERY: decision=KEEP pid=745487 tier=safety bytes=8388608 identity=match maps=holds
+Dec 13 08:54:23.655              devm_aimem.851987                aimem      0  RECOVERY: pid=745486 map table read failed, treated as holding
+Dec 13 08:54:23.655              devm_aimem.851987                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=745486 tier=background identity=match maps=error
+Dec 13 08:54:23.655              devm_aimem.851987                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=745487 tier=safety identity=match maps=holds
+Dec 13 08:54:24.656              devm_aimem.851987                aimem      0  RECOVERY: pid=745486 map table read failed, treated as holding
+Dec 13 08:54:24.656              devm_aimem.851987                aimem      0  RECOVERY: pid=745486 map table read failed, treated as holding
+Dec 13 08:54:24.667              devm_aimem.851987                aimem      0  RECOVERY: decision=KILL pid=745486 tier=background bytes=8388608 identity=match maps=error note=sigkill-confirmed-gone
+Dec 13 08:54:24.667              devm_aimem.851987                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=745487 tier=safety identity=match maps=holds
+Dec 13 08:54:25.658              devm_aimem.851987                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=745487 tier=safety identity=match maps=holds
+Dec 13 08:54:26.658              devm_aimem.851987                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=745487 tier=safety identity=match maps=holds
+Dec 13 08:54:27.659              devm_aimem.851987                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=745487 tier=safety identity=match maps=holds
+Dec 13 08:54:42.985             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:42.985             devm_aimem.1237015                aimem      0  RECOVERY: decision=KEEP pid=1130518 tier=safety bytes=8388608 identity=match maps=error
+Dec 13 08:54:42.985             devm_aimem.1237015                aimem      0  RECOVERY: decision=WAIT pid=1130511 tier=background bytes=8388608 identity=match maps=holds
+Dec 13 08:54:43.986             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:43.986             devm_aimem.1237015                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=1130518 tier=safety identity=match maps=error
+Dec 13 08:54:43.986             devm_aimem.1237015                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=1130511 tier=background identity=match maps=holds
+Dec 13 08:54:44.988             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:44.988             devm_aimem.1237015                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=1130518 tier=safety identity=match maps=error
+Dec 13 08:54:45.000             devm_aimem.1237015                aimem      0  RECOVERY: decision=KILL pid=1130511 tier=background bytes=8388608 identity=match maps=holds note=sigkill-confirmed-gone
+Dec 13 08:54:45.990             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:45.990             devm_aimem.1237015                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=1130518 tier=safety identity=match maps=error
+Dec 13 08:54:46.992             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:46.992             devm_aimem.1237015                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=1130518 tier=safety identity=match maps=error
+Dec 13 08:54:47.992             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:47.993             devm_aimem.1237015                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=1130518 tier=safety identity=match maps=error
+Dec 13 08:54:48.996             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:49.998             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:50.999             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:52.001             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:53.002             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:54.003             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 08:54:55.004             devm_aimem.1237015                aimem      0  RECOVERY: pid=1130518 map table read failed, treated as holding
+Dec 13 09:58:00.079            devm_aimem.38789141                aimem*     0  RECOVERY: recheck#2 decision=KEEP pid=38232101 tier=safety identity=match maps=holds
+Dec 13 09:58:00.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38232107 tier=safety identity=match maps=holds
+Dec 13 09:58:00.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38236200 tier=safety identity=match maps=holds
+Dec 13 09:58:00.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38240302 tier=safety identity=match maps=holds
+Dec 13 09:58:00.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38244386 tier=safety identity=match maps=holds
+Dec 13 09:58:00.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38248497 tier=safety identity=match maps=holds
+Dec 13 09:58:00.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38256693 tier=safety identity=match maps=holds
+Dec 13 09:58:00.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38268969 tier=safety identity=match maps=holds
+Dec 13 09:58:00.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38248499 tier=safety identity=match maps=holds
+Dec 13 09:58:00.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38273068 tier=safety identity=match maps=holds
+Dec 13 09:58:00.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38277175 tier=safety identity=match maps=holds
+Dec 13 09:58:00.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38285366 tier=safety identity=match maps=holds
+Dec 13 09:58:00.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38289458 tier=safety identity=match maps=holds
+Dec 13 09:58:00.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38297659 tier=safety identity=match maps=holds
+Dec 13 09:58:00.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38326317 tier=safety identity=match maps=holds
+Dec 13 09:58:00.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38297648 tier=safety identity=match maps=holds
+Dec 13 09:58:00.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38305844 tier=safety identity=match maps=holds
+Dec 13 09:58:00.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38338616 tier=safety identity=match maps=holds
+Dec 13 09:58:00.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38314026 tier=safety identity=match maps=holds
+Dec 13 09:58:00.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38318143 tier=safety identity=match maps=holds
+Dec 13 09:58:00.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38342721 tier=safety identity=match maps=holds
+Dec 13 09:58:00.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38350908 tier=safety identity=match maps=holds
+Dec 13 09:58:00.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38359101 tier=safety identity=match maps=holds
+Dec 13 09:58:00.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38395976 tier=safety identity=match maps=holds
+Dec 13 09:58:00.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38367298 tier=safety identity=match maps=holds
+Dec 13 09:58:00.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38375492 tier=safety identity=match maps=holds
+Dec 13 09:58:00.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38379590 tier=safety identity=match maps=holds
+Dec 13 09:58:00.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38387770 tier=safety identity=match maps=holds
+Dec 13 09:58:00.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38416458 tier=safety identity=match maps=holds
+Dec 13 09:58:00.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38395980 tier=safety identity=match maps=holds
+Dec 13 09:58:00.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38412345 tier=safety identity=match maps=holds
+Dec 13 09:58:00.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38441031 tier=safety identity=match maps=holds
+Dec 13 09:58:00.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38432815 tier=safety identity=match maps=holds
+Dec 13 09:58:00.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38445136 tier=safety identity=match maps=holds
+Dec 13 09:58:00.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38420557 tier=safety identity=match maps=holds
+Dec 13 09:58:00.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38486102 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38473792 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38498383 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38527049 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38461502 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38453326 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38506571 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38531153 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38559835 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38543445 tier=safety identity=match maps=holds
+Dec 13 09:58:00.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38477891 tier=safety identity=match maps=holds
+Dec 13 09:58:00.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38510682 tier=safety identity=match maps=holds
+Dec 13 09:58:00.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=38551639 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38187031 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38187030 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38187032 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38187033 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38187035 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38187037 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38187040 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38191130 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38195228 tier=safety identity=match maps=holds
+Dec 13 09:58:01.079            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38199326 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38203427 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38203428 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38203430 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38207521 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38219815 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38223903 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38232101 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38232107 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38236200 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38240302 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38244386 tier=safety identity=match maps=holds
+Dec 13 09:58:01.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38248497 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38256693 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38268969 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38248499 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38273068 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38277175 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38285366 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38289458 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38297659 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38326317 tier=safety identity=match maps=holds
+Dec 13 09:58:01.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38297648 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38305844 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38338616 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38314026 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38318143 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38342721 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38350908 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38359101 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38395976 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38367298 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38375492 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38379590 tier=safety identity=match maps=holds
+Dec 13 09:58:01.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38387770 tier=safety identity=match maps=holds
+Dec 13 09:58:01.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38416458 tier=safety identity=match maps=holds
+Dec 13 09:58:01.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38395980 tier=safety identity=match maps=holds
+Dec 13 09:58:01.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38412345 tier=safety identity=match maps=holds
+Dec 13 09:58:01.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38441031 tier=safety identity=match maps=holds
+Dec 13 09:58:01.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38432815 tier=safety identity=match maps=holds
+Dec 13 09:58:01.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38445136 tier=safety identity=match maps=holds
+Dec 13 09:58:01.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38420557 tier=safety identity=match maps=holds
+Dec 13 09:58:01.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38486102 tier=safety identity=match maps=holds
+Dec 13 09:58:01.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38473792 tier=safety identity=match maps=holds
+Dec 13 09:58:01.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38498383 tier=safety identity=match maps=holds
+Dec 13 09:58:01.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38527049 tier=safety identity=match maps=holds
+Dec 13 09:58:01.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38461502 tier=safety identity=match maps=holds
+Dec 13 09:58:01.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38453326 tier=safety identity=match maps=holds
+Dec 13 09:58:01.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38506571 tier=safety identity=match maps=holds
+Dec 13 09:58:01.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38531153 tier=safety identity=match maps=holds
+Dec 13 09:58:01.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38559835 tier=safety identity=match maps=holds
+Dec 13 09:58:01.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38543445 tier=safety identity=match maps=holds
+Dec 13 09:58:01.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38477891 tier=safety identity=match maps=holds
+Dec 13 09:58:01.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38510682 tier=safety identity=match maps=holds
+Dec 13 09:58:01.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=38551639 tier=safety identity=match maps=holds
+Dec 13 09:58:02.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38187031 tier=safety identity=match maps=holds
+Dec 13 09:58:02.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38187030 tier=safety identity=match maps=holds
+Dec 13 09:58:02.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38187032 tier=safety identity=match maps=holds
+Dec 13 09:58:02.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38187033 tier=safety identity=match maps=holds
+Dec 13 09:58:02.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38187035 tier=safety identity=match maps=holds
+Dec 13 09:58:02.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38187037 tier=safety identity=match maps=holds
+Dec 13 09:58:02.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38187040 tier=safety identity=match maps=holds
+Dec 13 09:58:02.080            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38191130 tier=safety identity=match maps=holds
+Dec 13 09:58:02.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38195228 tier=safety identity=match maps=holds
+Dec 13 09:58:02.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38199326 tier=safety identity=match maps=holds
+Dec 13 09:58:02.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38203427 tier=safety identity=match maps=holds
+Dec 13 09:58:02.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38203428 tier=safety identity=match maps=holds
+Dec 13 09:58:02.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38203430 tier=safety identity=match maps=holds
+Dec 13 09:58:02.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38207521 tier=safety identity=match maps=holds
+Dec 13 09:58:02.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38219815 tier=safety identity=match maps=holds
+Dec 13 09:58:02.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38223903 tier=safety identity=match maps=holds
+Dec 13 09:58:02.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38232101 tier=safety identity=match maps=holds
+Dec 13 09:58:02.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38232107 tier=safety identity=match maps=holds
+Dec 13 09:58:02.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38236200 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38240302 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38244386 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38248497 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38256693 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38268969 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38248499 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38273068 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38277175 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38285366 tier=safety identity=match maps=holds
+Dec 13 09:58:02.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38289458 tier=safety identity=match maps=holds
+Dec 13 09:58:02.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38297659 tier=safety identity=match maps=holds
+Dec 13 09:58:02.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38326317 tier=safety identity=match maps=holds
+Dec 13 09:58:02.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38297648 tier=safety identity=match maps=holds
+Dec 13 09:58:02.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38305844 tier=safety identity=match maps=holds
+Dec 13 09:58:02.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38338616 tier=safety identity=match maps=holds
+Dec 13 09:58:02.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38314026 tier=safety identity=match maps=holds
+Dec 13 09:58:02.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38318143 tier=safety identity=match maps=holds
+Dec 13 09:58:02.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38342721 tier=safety identity=match maps=holds
+Dec 13 09:58:02.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38350908 tier=safety identity=match maps=holds
+Dec 13 09:58:02.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38359101 tier=safety identity=match maps=holds
+Dec 13 09:58:02.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38395976 tier=safety identity=match maps=holds
+Dec 13 09:58:02.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38367298 tier=safety identity=match maps=holds
+Dec 13 09:58:02.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38375492 tier=safety identity=match maps=holds
+Dec 13 09:58:02.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38379590 tier=safety identity=match maps=holds
+Dec 13 09:58:02.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38387770 tier=safety identity=match maps=holds
+Dec 13 09:58:02.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38416458 tier=safety identity=match maps=holds
+Dec 13 09:58:02.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38395980 tier=safety identity=match maps=holds
+Dec 13 09:58:02.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38412345 tier=safety identity=match maps=holds
+Dec 13 09:58:02.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38441031 tier=safety identity=match maps=holds
+Dec 13 09:58:02.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38432815 tier=safety identity=match maps=holds
+Dec 13 09:58:02.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38445136 tier=safety identity=match maps=holds
+Dec 13 09:58:02.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38420557 tier=safety identity=match maps=holds
+Dec 13 09:58:02.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38486102 tier=safety identity=match maps=holds
+Dec 13 09:58:02.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38473792 tier=safety identity=match maps=holds
+Dec 13 09:58:02.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38498383 tier=safety identity=match maps=holds
+Dec 13 09:58:02.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38527049 tier=safety identity=match maps=holds
+Dec 13 09:58:02.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38461502 tier=safety identity=match maps=holds
+Dec 13 09:58:02.089            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38453326 tier=safety identity=match maps=holds
+Dec 13 09:58:02.089            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38506571 tier=safety identity=match maps=holds
+Dec 13 09:58:02.089            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38531153 tier=safety identity=match maps=holds
+Dec 13 09:58:02.090            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38559835 tier=safety identity=match maps=holds
+Dec 13 09:58:02.090            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38543445 tier=safety identity=match maps=holds
+Dec 13 09:58:02.090            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38477891 tier=safety identity=match maps=holds
+Dec 13 09:58:02.090            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38510682 tier=safety identity=match maps=holds
+Dec 13 09:58:02.090            devm_aimem.38789141                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38551639 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187031 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187030 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187032 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187033 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187035 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187037 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187040 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38191130 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38195228 tier=safety identity=match maps=holds
+Dec 13 09:58:03.081            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38199326 tier=safety identity=match maps=holds
+Dec 13 09:58:03.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38203427 tier=safety identity=match maps=holds
+Dec 13 09:58:03.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38203428 tier=safety identity=match maps=holds
+Dec 13 09:58:03.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38203430 tier=safety identity=match maps=holds
+Dec 13 09:58:03.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38207521 tier=safety identity=match maps=holds
+Dec 13 09:58:03.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38219815 tier=safety identity=match maps=holds
+Dec 13 09:58:03.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38223903 tier=safety identity=match maps=holds
+Dec 13 09:58:03.082            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38232101 tier=safety identity=match maps=holds
+Dec 13 09:58:03.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38232107 tier=safety identity=match maps=holds
+Dec 13 09:58:03.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38236200 tier=safety identity=match maps=holds
+Dec 13 09:58:03.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38240302 tier=safety identity=match maps=holds
+Dec 13 09:58:03.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38244386 tier=safety identity=match maps=holds
+Dec 13 09:58:03.083            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38248497 tier=safety identity=match maps=holds
+Dec 13 09:58:03.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38256693 tier=safety identity=match maps=holds
+Dec 13 09:58:03.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38268969 tier=safety identity=match maps=holds
+Dec 13 09:58:03.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38248499 tier=safety identity=match maps=holds
+Dec 13 09:58:03.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38273068 tier=safety identity=match maps=holds
+Dec 13 09:58:03.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38277175 tier=safety identity=match maps=holds
+Dec 13 09:58:03.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38285366 tier=safety identity=match maps=holds
+Dec 13 09:58:03.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38289458 tier=safety identity=match maps=holds
+Dec 13 09:58:03.084            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38297659 tier=safety identity=match maps=holds
+Dec 13 09:58:03.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38326317 tier=safety identity=match maps=holds
+Dec 13 09:58:03.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38297648 tier=safety identity=match maps=holds
+Dec 13 09:58:03.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38305844 tier=safety identity=match maps=holds
+Dec 13 09:58:03.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38338616 tier=safety identity=match maps=holds
+Dec 13 09:58:03.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38314026 tier=safety identity=match maps=holds
+Dec 13 09:58:03.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38318143 tier=safety identity=match maps=holds
+Dec 13 09:58:03.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38342721 tier=safety identity=match maps=holds
+Dec 13 09:58:03.085            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38350908 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38359101 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38395976 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38367298 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38375492 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38379590 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38387770 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38416458 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38395980 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38412345 tier=safety identity=match maps=holds
+Dec 13 09:58:03.086            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38441031 tier=safety identity=match maps=holds
+Dec 13 09:58:03.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38432815 tier=safety identity=match maps=holds
+Dec 13 09:58:03.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38445136 tier=safety identity=match maps=holds
+Dec 13 09:58:03.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38420557 tier=safety identity=match maps=holds
+Dec 13 09:58:03.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38486102 tier=safety identity=match maps=holds
+Dec 13 09:58:03.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38473792 tier=safety identity=match maps=holds
+Dec 13 09:58:03.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38498383 tier=safety identity=match maps=holds
+Dec 13 09:58:03.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38527049 tier=safety identity=match maps=holds
+Dec 13 09:58:03.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38461502 tier=safety identity=match maps=holds
+Dec 13 09:58:03.087            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38453326 tier=safety identity=match maps=holds
+Dec 13 09:58:03.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38506571 tier=safety identity=match maps=holds
+Dec 13 09:58:03.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38531153 tier=safety identity=match maps=holds
+Dec 13 09:58:03.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38559835 tier=safety identity=match maps=holds
+Dec 13 09:58:03.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38543445 tier=safety identity=match maps=holds
+Dec 13 09:58:03.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38477891 tier=safety identity=match maps=holds
+Dec 13 09:58:03.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38510682 tier=safety identity=match maps=holds
+Dec 13 09:58:03.088            devm_aimem.38789141                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38551639 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem*     0  RECOVERY: recheck#4 decision=KEEP pid=38223903 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38232101 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38232107 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38236200 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38240302 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38244386 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38248497 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38256693 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38268969 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38248499 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38273068 tier=safety identity=match maps=holds
+Dec 13 09:58:31.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38277175 tier=safety identity=match maps=holds
+Dec 13 09:58:31.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38285366 tier=safety identity=match maps=holds
+Dec 13 09:58:31.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38289458 tier=safety identity=match maps=holds
+Dec 13 09:58:31.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38297659 tier=safety identity=match maps=holds
+Dec 13 09:58:31.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38326317 tier=safety identity=match maps=holds
+Dec 13 09:58:31.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38297648 tier=safety identity=match maps=holds
+Dec 13 09:58:31.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38305844 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38338616 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38314026 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38318143 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38342721 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38350908 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38359101 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38395976 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38367298 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38375492 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38379590 tier=safety identity=match maps=holds
+Dec 13 09:58:31.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38387770 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38416458 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38395980 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38412345 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38441031 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38432815 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38445136 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38420557 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38486102 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38473792 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38498383 tier=safety identity=match maps=holds
+Dec 13 09:58:31.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38527049 tier=safety identity=match maps=holds
+Dec 13 09:58:31.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38461502 tier=safety identity=match maps=holds
+Dec 13 09:58:31.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38453326 tier=safety identity=match maps=holds
+Dec 13 09:58:31.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38506571 tier=safety identity=match maps=holds
+Dec 13 09:58:31.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38531153 tier=safety identity=match maps=holds
+Dec 13 09:58:31.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38559835 tier=safety identity=match maps=holds
+Dec 13 09:58:31.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38543445 tier=safety identity=match maps=holds
+Dec 13 09:58:31.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38477891 tier=safety identity=match maps=holds
+Dec 13 09:58:31.102            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38510682 tier=safety identity=match maps=holds
+Dec 13 09:58:31.102            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38551639 tier=safety identity=match maps=holds
+Dec 13 09:58:31.102            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38830149 tier=safety identity=match maps=holds
+Dec 13 09:58:31.102            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38830162 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38830163 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38830168 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38830169 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38830175 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38834260 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38842460 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38846558 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38846557 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38846562 tier=safety identity=match maps=holds
+Dec 13 09:58:31.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38850659 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38850661 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38850664 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38858859 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38875232 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38883431 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38875233 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38887533 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38891630 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38895730 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38912116 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38908009 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38903908 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38895727 tier=safety identity=match maps=holds
+Dec 13 09:58:31.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38928499 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38932600 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38920309 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38948966 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38944880 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38953079 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38957180 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38965371 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38973566 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38989937 tier=safety identity=match maps=holds
+Dec 13 09:58:31.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38981759 tier=safety identity=match maps=holds
+Dec 13 09:58:31.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39006314 tier=safety identity=match maps=holds
+Dec 13 09:58:31.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=38998144 tier=safety identity=match maps=holds
+Dec 13 09:58:31.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39039107 tier=safety identity=match maps=holds
+Dec 13 09:58:31.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39026806 tier=safety identity=match maps=holds
+Dec 13 09:58:31.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39047290 tier=safety identity=match maps=holds
+Dec 13 09:58:31.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39063660 tier=safety identity=match maps=holds
+Dec 13 09:58:31.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39075977 tier=safety identity=match maps=holds
+Dec 13 09:58:31.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39067786 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39100546 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39092365 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39088260 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39121042 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39018625 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39030917 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39116944 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39137414 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39043207 tier=safety identity=match maps=holds
+Dec 13 09:58:31.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39108750 tier=safety identity=match maps=holds
+Dec 13 09:58:31.108            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39178361 tier=safety identity=match maps=holds
+Dec 13 09:58:31.108            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39170188 tier=safety identity=match maps=holds
+Dec 13 09:58:31.108            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39137419 tier=safety identity=match maps=holds
+Dec 13 09:58:31.109            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39198873 tier=safety identity=match maps=holds
+Dec 13 09:58:31.109            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39145615 tier=safety identity=match maps=holds
+Dec 13 09:58:31.109            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39207037 tier=safety identity=match maps=holds
+Dec 13 09:58:31.109            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39190664 tier=safety identity=match maps=holds
+Dec 13 09:58:31.111            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39219355 tier=safety identity=match maps=holds
+Dec 13 09:58:31.111            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39157910 tier=safety identity=match maps=holds
+Dec 13 09:58:31.111            devm_aimem.39464981                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=39182487 tier=safety identity=match maps=holds
+Dec 13 09:58:32.096            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187031 tier=safety identity=match maps=holds
+Dec 13 09:58:32.096            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187032 tier=safety identity=match maps=holds
+Dec 13 09:58:32.096            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187033 tier=safety identity=match maps=holds
+Dec 13 09:58:32.096            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187035 tier=safety identity=match maps=holds
+Dec 13 09:58:32.096            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187037 tier=safety identity=match maps=holds
+Dec 13 09:58:32.096            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38187040 tier=safety identity=match maps=holds
+Dec 13 09:58:32.096            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38191130 tier=safety identity=match maps=holds
+Dec 13 09:58:32.096            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38195228 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38199326 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38203427 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38203428 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38203430 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38207521 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38219815 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38223903 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38232101 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38232107 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38236200 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38240302 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38244386 tier=safety identity=match maps=holds
+Dec 13 09:58:32.097            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38248497 tier=safety identity=match maps=holds
+Dec 13 09:58:32.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38256693 tier=safety identity=match maps=holds
+Dec 13 09:58:32.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38268969 tier=safety identity=match maps=holds
+Dec 13 09:58:32.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38248499 tier=safety identity=match maps=holds
+Dec 13 09:58:32.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38273068 tier=safety identity=match maps=holds
+Dec 13 09:58:32.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38277175 tier=safety identity=match maps=holds
+Dec 13 09:58:32.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38285366 tier=safety identity=match maps=holds
+Dec 13 09:58:32.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38289458 tier=safety identity=match maps=holds
+Dec 13 09:58:32.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38297659 tier=safety identity=match maps=holds
+Dec 13 09:58:32.098            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38326317 tier=safety identity=match maps=holds
+Dec 13 09:58:32.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38297648 tier=safety identity=match maps=holds
+Dec 13 09:58:32.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38305844 tier=safety identity=match maps=holds
+Dec 13 09:58:32.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38338616 tier=safety identity=match maps=holds
+Dec 13 09:58:32.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38314026 tier=safety identity=match maps=holds
+Dec 13 09:58:32.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38318143 tier=safety identity=match maps=holds
+Dec 13 09:58:32.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38342721 tier=safety identity=match maps=holds
+Dec 13 09:58:32.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38350908 tier=safety identity=match maps=holds
+Dec 13 09:58:32.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38359101 tier=safety identity=match maps=holds
+Dec 13 09:58:32.099            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38395976 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38367298 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38375492 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38379590 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38387770 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38416458 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38395980 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38412345 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38441031 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38432815 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38445136 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38420557 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38486102 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38473792 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38498383 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38527049 tier=safety identity=match maps=holds
+Dec 13 09:58:32.100            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38461502 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38453326 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38506571 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38531153 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38559835 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38543445 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38477891 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38510682 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38551639 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38830149 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38830162 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38830163 tier=safety identity=match maps=holds
+Dec 13 09:58:32.101            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38830168 tier=safety identity=match maps=holds
+Dec 13 09:58:32.102            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38830169 tier=safety identity=match maps=holds
+Dec 13 09:58:32.102            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38830175 tier=safety identity=match maps=holds
+Dec 13 09:58:32.102            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38834260 tier=safety identity=match maps=holds
+Dec 13 09:58:32.102            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38842460 tier=safety identity=match maps=holds
+Dec 13 09:58:32.102            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38846558 tier=safety identity=match maps=holds
+Dec 13 09:58:32.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38846557 tier=safety identity=match maps=holds
+Dec 13 09:58:32.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38846562 tier=safety identity=match maps=holds
+Dec 13 09:58:32.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38850659 tier=safety identity=match maps=holds
+Dec 13 09:58:32.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38850661 tier=safety identity=match maps=holds
+Dec 13 09:58:32.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38850664 tier=safety identity=match maps=holds
+Dec 13 09:58:32.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38858859 tier=safety identity=match maps=holds
+Dec 13 09:58:32.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38875232 tier=safety identity=match maps=holds
+Dec 13 09:58:32.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38883431 tier=safety identity=match maps=holds
+Dec 13 09:58:32.103            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38875233 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38887533 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38891630 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38895730 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38912116 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38908009 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38903908 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38895727 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38928499 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38932600 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38920309 tier=safety identity=match maps=holds
+Dec 13 09:58:32.104            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38948966 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38944880 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38953079 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38957180 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38965371 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38973566 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38989937 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38981759 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39006314 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=38998144 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39039107 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39026806 tier=safety identity=match maps=holds
+Dec 13 09:58:32.105            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39047290 tier=safety identity=match maps=holds
+Dec 13 09:58:32.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39063660 tier=safety identity=match maps=holds
+Dec 13 09:58:32.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39075977 tier=safety identity=match maps=holds
+Dec 13 09:58:32.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39067786 tier=safety identity=match maps=holds
+Dec 13 09:58:32.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39100546 tier=safety identity=match maps=holds
+Dec 13 09:58:32.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39092365 tier=safety identity=match maps=holds
+Dec 13 09:58:32.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39088260 tier=safety identity=match maps=holds
+Dec 13 09:58:32.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39121042 tier=safety identity=match maps=holds
+Dec 13 09:58:32.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39018625 tier=safety identity=match maps=holds
+Dec 13 09:58:32.106            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39030917 tier=safety identity=match maps=holds
+Dec 13 09:58:32.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39116944 tier=safety identity=match maps=holds
+Dec 13 09:58:32.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39137414 tier=safety identity=match maps=holds
+Dec 13 09:58:32.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39043207 tier=safety identity=match maps=holds
+Dec 13 09:58:32.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39108750 tier=safety identity=match maps=holds
+Dec 13 09:58:32.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39178361 tier=safety identity=match maps=holds
+Dec 13 09:58:32.107            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39170188 tier=safety identity=match maps=holds
+Dec 13 09:58:32.108            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39137419 tier=safety identity=match maps=holds
+Dec 13 09:58:32.108            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39198873 tier=safety identity=match maps=holds
+Dec 13 09:58:32.108            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39145615 tier=safety identity=match maps=holds
+Dec 13 09:58:32.108            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39207037 tier=safety identity=match maps=holds
+Dec 13 09:58:32.108            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39190664 tier=safety identity=match maps=holds
+Dec 13 09:58:32.108            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39219355 tier=safety identity=match maps=holds
+Dec 13 09:58:32.109            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39157910 tier=safety identity=match maps=holds
+Dec 13 09:58:32.109            devm_aimem.39464981                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=39182487 tier=safety identity=match maps=holds
+Dec 13 09:58:45.738            devm_aimem.40534031                aimem      0  RECOVERY: decision=KEEP pid=40394774 tier=safety bytes=8388608 identity=match maps=holds
+Dec 13 09:58:45.738            devm_aimem.40534031                aimem      0  RECOVERY: pid=40394773 map table read failed, treated as holding
+Dec 13 09:58:45.738            devm_aimem.40534031                aimem      0  RECOVERY: decision=WAIT pid=40394773 tier=background bytes=8388608 identity=match maps=error
+Dec 13 09:58:46.738            devm_aimem.40534031                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=40394774 tier=safety identity=match maps=holds
+Dec 13 09:58:46.738            devm_aimem.40534031                aimem      0  RECOVERY: pid=40394773 map table read failed, treated as holding
+Dec 13 09:58:46.738            devm_aimem.40534031                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=40394773 tier=background identity=match maps=error
+Dec 13 09:58:47.739            devm_aimem.40534031                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=40394774 tier=safety identity=match maps=holds
+Dec 13 09:58:47.739            devm_aimem.40534031                aimem      0  RECOVERY: pid=40394773 map table read failed, treated as holding
+Dec 13 09:58:47.739            devm_aimem.40534031                aimem      0  RECOVERY: pid=40394773 map table read failed, treated as holding
+Dec 13 09:58:47.751            devm_aimem.40534031                aimem      0  RECOVERY: decision=KILL pid=40394773 tier=background bytes=8388608 identity=match maps=error note=sigkill-confirmed-gone
+Dec 13 09:58:48.740            devm_aimem.40534031                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=40394774 tier=safety identity=match maps=holds
+Dec 13 09:58:49.741            devm_aimem.40534031                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=40394774 tier=safety identity=match maps=holds
+Dec 13 09:58:50.743            devm_aimem.40534031                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=40394774 tier=safety identity=match maps=holds
+Dec 13 09:59:06.130            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:06.130            devm_aimem.40964111                aimem      0  RECOVERY: decision=KEEP pid=40824854 tier=safety bytes=8388608 identity=match maps=error
+Dec 13 09:59:06.130            devm_aimem.40964111                aimem      0  RECOVERY: decision=WAIT pid=40824853 tier=background bytes=8388608 identity=match maps=holds
+Dec 13 09:59:07.131            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:07.131            devm_aimem.40964111                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=40824854 tier=safety identity=match maps=error
+Dec 13 09:59:07.131            devm_aimem.40964111                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=40824853 tier=background identity=match maps=holds
+Dec 13 09:59:08.132            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:08.132            devm_aimem.40964111                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=40824854 tier=safety identity=match maps=error
+Dec 13 09:59:08.143            devm_aimem.40964111                aimem      0  RECOVERY: decision=KILL pid=40824853 tier=background bytes=8388608 identity=match maps=holds note=sigkill-confirmed-gone
+Dec 13 09:59:09.133            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:09.133            devm_aimem.40964111                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=40824854 tier=safety identity=match maps=error
+Dec 13 09:59:10.137            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:10.137            devm_aimem.40964111                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=40824854 tier=safety identity=match maps=error
+Dec 13 09:59:11.154            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:11.154            devm_aimem.40964111                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=40824854 tier=safety identity=match maps=error
+Dec 13 09:59:12.165            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:13.167            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:14.178            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:15.179            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:16.180            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:17.181            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:18.182            devm_aimem.40964111                aimem      0  RECOVERY: pid=40824854 map table read failed, treated as holding
+Dec 13 09:59:26.524            devm_aimem.41394191                aimem      0  RECOVERY: decision=KEEP pid=41254934 tier=safety bytes=8388608 identity=match maps=holds
+Dec 13 09:59:26.524            devm_aimem.41394191                aimem      0  RECOVERY: decision=WAIT pid=41254933 tier=background bytes=8388608 identity=match maps=holds
+Dec 13 09:59:27.525            devm_aimem.41394191                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=41254934 tier=safety identity=match maps=holds
+Dec 13 09:59:27.525            devm_aimem.41394191                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=41254933 tier=background identity=match maps=holds
+Dec 13 09:59:28.527            devm_aimem.41394191                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=41254934 tier=safety identity=match maps=holds
+Dec 13 09:59:28.538            devm_aimem.41394191                aimem      0  RECOVERY: decision=KILL pid=41254933 tier=background bytes=8388608 identity=match maps=holds note=sigkill-confirmed-gone
+Dec 13 09:59:29.530            devm_aimem.41394191                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=41254934 tier=safety identity=match maps=holds
+Dec 13 09:59:30.532            devm_aimem.41394191                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=41254934 tier=safety identity=match maps=holds
+Dec 13 09:59:31.535            devm_aimem.41394191                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=41254934 tier=safety identity=match maps=holds
+Dec 13 09:59:41.596            devm_aimem.41799701                aimem      0  RECOVERY: decision=CLEAR pid=41254934 tier=safety bytes=8388608 identity=absent maps=error
+Dec 13 10:01:09.133            devm_aimem.44572693                aimem      0  RECOVERY: decision=KEEP pid=44425239 tier=safety bytes=16777216 identity=match maps=holds
+Dec 13 10:01:09.133            devm_aimem.44572693                aimem      0  RECOVERY: decision=CLEAR pid=44425243 tier=background bytes=8388608 identity=absent maps=error
+Dec 13 10:01:09.133            devm_aimem.44572693                aimem      0  RECOVERY: decision=WAIT pid=44425238 tier=background bytes=16777216 identity=match maps=holds
+Dec 13 10:01:09.134            devm_aimem.44572693                aimem      0  RECOVERY: decision=WAIT pid=44425240 tier=background bytes=8388608 identity=match maps=holds
+Dec 13 10:01:10.134            devm_aimem.44572693                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=44425239 tier=safety identity=match maps=holds
+Dec 13 10:01:10.134            devm_aimem.44572693                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=44425238 tier=background identity=match maps=holds
+Dec 13 10:01:10.134            devm_aimem.44572693                aimem      0  RECOVERY: decision=WAIT pid=44425240 tier=background bytes=8388608 identity=match maps=free
+Dec 13 10:01:11.135            devm_aimem.44572693                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=44425239 tier=safety identity=match maps=holds
+Dec 13 10:01:11.146            devm_aimem.44572693                aimem      0  RECOVERY: decision=KILL pid=44425238 tier=background bytes=16777216 identity=match maps=holds note=sigkill-confirmed-gone
+Dec 13 10:01:11.146            devm_aimem.44572693                aimem      0  RECOVERY: decision=CLEAR pid=44425240 tier=background bytes=8388608 identity=match maps=free
+Dec 13 10:01:12.136            devm_aimem.44572693                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=44425239 tier=safety identity=match maps=holds
+Dec 13 10:01:13.137            devm_aimem.44572693                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=44425239 tier=safety identity=match maps=holds
+Dec 13 10:01:14.138            devm_aimem.44572693                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=44425239 tier=safety identity=match maps=holds
+Dec 13 10:01:17.143            devm_aimem.44572693                aimem      0  RECOVERY: decision=CLEAR pid=44425239 tier=safety bytes=16777216 identity=absent maps=error
+[     53 ms] connected: weights 16 MiB, arena 8 MiB
+[   2143 ms] driver lost: ping=Bad file descriptor | old weights still readable+intact | old arena still read/write
+[   6225 ms] reconnected; old weights were still intact; remap 'yolo': OK, same checksum
+[   6225 ms] old arena orphaned=1
+[   6227 ms] new arena: OK
+B recheck records=5 interval min=1001 ms max=1001 ms
+values: restart+1s killed=0 cleared=1 legacy_bg=25165824 legacy_safety=16777216 holders=3; restart+9s legacy_safety=16777216 killed=1 legacy_bg=0; C gone background_used=0; B gone legacy_safety=0 killed=1
+sub-results: a=1 b=1 c=1 d=1 e=1

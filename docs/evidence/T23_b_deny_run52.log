@@ -1,0 +1,4 @@
+aimemctl: recovery ack: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery ack rc=1
+aimemctl: recovery clear-unattributed: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery clear-unattributed rc=1

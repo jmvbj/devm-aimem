@@ -1,0 +1,7 @@
+# T18: identical weights stored once
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 10:06:02 UTC 2026
+
+vault   used=28/64 MiB  models=4
+[load] yolo_copy_78 id=5 fnv=0x1CFE6B13A53DF6DC
+vault   used=28/64 MiB  models=5

@@ -1,0 +1,41 @@
+# 二进制对比（run64 起；最终版，含 fi_say 修改后的注入版）
+Sun Dec 13 17:05:43 CST 2026
+## sha256
+968a5da2fc067cabaf6fb3d0093c7e1e72e37cd02695421568dbca5074f33f0c  ../baseline_pre_fi/devm-aimem.pre_fi
+968a5da2fc067cabaf6fb3d0093c7e1e72e37cd02695421568dbca5074f33f0c  devm-aimem
+5f0e0859123ed7670ff21463f7b6b865bf077a343f421a82ee90de91aa0f670b  devm-aimem-hardened
+5198b4067bedad752bebadd2946285dff2ae9050f57fb3b1e464703243b903fc  devm-aimem-fi
+-rwxr-xr-x 1 xie xie 71936 Dec 13 14:50 ../baseline_pre_fi/devm-aimem.pre_fi
+-rwxr-xr-x 1 xie xie 71936 Dec 13 16:56 devm-aimem
+-rwxr-xr-x 1 xie xie 72088 Dec 13 16:56 devm-aimem-fi
+-rwxr-xr-x 1 xie xie 71992 Dec 13 16:56 devm-aimem-hardened
+## 注入标记字符串计数（AIMEM_TEST_MAPFAIL / FAULT-INJECT）：期望 默认=0 pre_fi=0 fi>0
+../baseline_pre_fi/devm-aimem.pre_fi: 0
+devm-aimem: 0
+devm-aimem-hardened: 0
+devm-aimem-fi: 3
+## nm 符号 fi_mapfail
+devm-aimem: 0
+devm-aimem-fi: 0
+## 加固特征：__stack_chk / *_chk 符号数（默认 vs 加固）
+devm-aimem: stack_chk=2 fortify_chk=2
+                     U __stack_chk_fail
+                     U __stack_chk_guard
+devm-aimem-hardened: stack_chk=2 fortify_chk=5
+                     U __fprintf_chk
+                     U __printf_chk
+                     U __snprintf_chk
+                     U __stack_chk_fail
+                     U __stack_chk_guard
+## objdump 反汇编中读取 stack guard 的次数（fs/gs 段或 __stack_chk_guard 引用）
+devm-aimem: 59
+devm-aimem-hardened: 59
+## 默认构建 vs 注入前：反汇编指令序列差异（忽略地址）
+  9137 /tmp/d_pre.txt
+  9137 /tmp/d_new.txt
+ 18274 total
+2c2
+< ../baseline_pre_fi/devm-aimem.pre_fi:     file format elf64-x86-64
+---
+> devm-aimem:     file format elf64-x86-64
+diff 行数: 4

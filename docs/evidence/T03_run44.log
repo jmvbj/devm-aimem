@@ -1,0 +1,16 @@
+# T03: read-only weights
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sat Dec 12 14:48:48 UTC 2026
+
+[weights] yolo mapped RO 16777216 bytes at 4501de3000, checksum MATCH
+[weights] write attempt in child: killed by SIGSEGV (blocked)
+[weights] checksum after attempt: unchanged
+[raw] T03 map read-only weights with PROT_WRITE: Permission denied
+[raw] T04 map one page beyond the model: Invalid argument
+[raw] T04 map with offset shifted past the model start: Invalid argument
+[raw] T06 map through an fd inherited by another process: Permission denied
+[raw] T06 map on a connection that did not look the model up: Permission denied
+[raw] correct read-only mapping: OK
+[raw] T03 mprotect(PROT_WRITE) on the mapping: Permission denied
+[raw] second mapping of the same model (no handle to use up): OK
+[raw] RESULT PASS

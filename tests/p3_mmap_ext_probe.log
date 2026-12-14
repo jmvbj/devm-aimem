@@ -1,0 +1,64 @@
+# probe_mmap_ext: 增强 mmap 协议（SERVER_SHMEM_OBJECT）验证  2026-12-12T14:10:04Z
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+=== run1 root
+PASS Q1 不占句柄名额: 服务端上限=4，客户端映射成功 200/200 次（errno=0），关 fd 后内容全部正确；平均 85.4 us，最慢 359.9 us
+PASS Q3 不随 fork 继承: fork 子进程访问父进程映射：不可访问（不继承）
+PASS Q4 MAP_FIXED 拼接: 块3+块0 拼接：前半=0xa3 后半=0xa0（期望 0xa3/0xa0）
+PASS Q5 服务端策略生效: 越界偏移映射被拒 errno=6；只读 fd 请求写映射被拒 errno=13
+PASS Q2a 按进程吊销: devctl 吊销子进程 rc=0；子进程映射已失效；父进程映射不受影响
+PASS Q2b 吊销后旧映射失效且不能重映射: 吊销自身 rc=0；访问旧映射结果=-11（负数为信号）；再次映射被拒绝 errno=13
+RESULT pass=6 fail=0
+exit=0
+=== run2 uid1003
+PASS Q1 不占句柄名额: 服务端上限=4，客户端映射成功 200/200 次（errno=0），关 fd 后内容全部正确；平均 73.7 us，最慢 247.8 us
+PASS Q3 不随 fork 继承: fork 子进程访问父进程映射：不可访问（不继承）
+PASS Q4 MAP_FIXED 拼接: 块3+块0 拼接：前半=0xa3 后半=0xa0（期望 0xa3/0xa0）
+PASS Q5 服务端策略生效: 越界偏移映射被拒 errno=6；只读 fd 请求写映射被拒 errno=13
+PASS Q2a 按进程吊销: devctl 吊销子进程 rc=0；子进程映射已失效；父进程映射不受影响
+PASS Q2b 吊销后旧映射失效且不能重映射: 吊销自身 rc=0；访问旧映射结果=-11（负数为信号）；再次映射被拒绝 errno=13
+RESULT pass=6 fail=0
+exit=0
+=== run3 root
+PASS Q1 不占句柄名额: 服务端上限=4，客户端映射成功 200/200 次（errno=0），关 fd 后内容全部正确；平均 77.3 us，最慢 228.1 us
+PASS Q3 不随 fork 继承: fork 子进程访问父进程映射：不可访问（不继承）
+PASS Q4 MAP_FIXED 拼接: 块3+块0 拼接：前半=0xa3 后半=0xa0（期望 0xa3/0xa0）
+PASS Q5 服务端策略生效: 越界偏移映射被拒 errno=6；只读 fd 请求写映射被拒 errno=13
+PASS Q2a 按进程吊销: devctl 吊销子进程 rc=0；子进程映射已失效；父进程映射不受影响
+PASS Q2b 吊销后旧映射失效且不能重映射: 吊销自身 rc=0；访问旧映射结果=-11（负数为信号）；再次映射被拒绝 errno=13
+RESULT pass=6 fail=0
+exit=0
+=== Q6 服务端 kill -9 后客户端已有映射
+ls: /dev/aimem_mmx: No such file or directory
+[hold] pid=147832853 已映射，等待 3 秒
+[hold] 结束时访问映射结果=119（0x77 表示仍可用，负数为信号）
+=== server log
+[mmx] 原始 RLIMIT_SHM_HANDLES_NP cur=50 max=50
+[mmx] 对照组：上限 4 时 shm_create_handle 成功 4 次，第 5 次失败 errno=11 (Resource temporarily unavailable)
+[mmx] 就绪 /dev/aimem_mmx pool=8 MB, 对象 fd=3
+[mmx] 第 1 次映射 发送者=1 客户端pid=147746837 off=0 len=2097152 prot=0x300
+[mmx] 第 2 次映射 发送者=1 客户端pid=147746837 off=2097152 len=2097152 prot=0x300
+[mmx] 第 3 次映射 发送者=1 客户端pid=147746837 off=4194304 len=2097152 prot=0x300
+[mmx] 第 50 次映射 发送者=1 客户端pid=147746837 off=2097152 len=2097152 prot=0x300
+[mmx] 第 100 次映射 发送者=1 客户端pid=147746837 off=6291456 len=2097152 prot=0x300
+[mmx] 第 150 次映射 发送者=1 客户端pid=147746837 off=2097152 len=2097152 prot=0x300
+[mmx] 第 200 次映射 发送者=1 客户端pid=147746837 off=6291456 len=2097152 prot=0x300
+[mmx] pid=147746837 off=8388608 len=2097152 越界，拒绝 ENXIO
+[mmx] shm_revoke(pid=147755030) -> 0 (EOK)
+[mmx] shm_revoke(pid=147746837) -> 0 (EOK)
+[mmx] pid=147746837 已被吊销，拒绝映射 EACCES
+[mmx] 第 250 次映射 发送者=1 客户端pid=147763221 off=0 len=2097152 prot=0x300
+[mmx] 第 300 次映射 发送者=1 客户端pid=147763221 off=4194304 len=2097152 prot=0x300
+[mmx] 第 350 次映射 发送者=1 客户端pid=147763221 off=0 len=2097152 prot=0x300
+[mmx] 第 400 次映射 发送者=1 客户端pid=147763221 off=4194304 len=2097152 prot=0x300
+[mmx] pid=147763221 off=8388608 len=2097152 越界，拒绝 ENXIO
+[mmx] shm_revoke(pid=147775510) -> 0 (EOK)
+[mmx] shm_revoke(pid=147763221) -> 0 (EOK)
+[mmx] pid=147763221 已被吊销，拒绝映射 EACCES
+[mmx] 第 450 次映射 发送者=1 客户端pid=147783701 off=6291456 len=2097152 prot=0x300
+[mmx] 第 500 次映射 发送者=1 客户端pid=147783701 off=2097152 len=2097152 prot=0x300
+[mmx] 第 550 次映射 发送者=1 客户端pid=147783701 off=6291456 len=2097152 prot=0x300
+[mmx] 第 600 次映射 发送者=1 客户端pid=147783701 off=2097152 len=2097152 prot=0x300
+[mmx] pid=147783701 off=8388608 len=2097152 越界，拒绝 ENXIO
+[mmx] shm_revoke(pid=147791894) -> 0 (EOK)
+[mmx] shm_revoke(pid=147783701) -> 0 (EOK)
+[mmx] pid=147783701 已被吊销，拒绝映射 EACCES

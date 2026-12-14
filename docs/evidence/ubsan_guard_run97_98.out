@@ -1,0 +1,6 @@
+[Sun Dec 13 12:30:01 UTC 2026] 已替换为 UBSan 版，原驱动 cksum=431954359 76368
+[Sun Dec 13 12:30:01 UTC 2026] T28 run=97 PCI BAR
+[Sun Dec 13 12:30:48 UTC 2026] T30 run=98 PCI BAR
+UBSan runtime error 行数: T28 驱动日志=0  T30 驱动日志=0
+[Sun Dec 13 12:32:41 UTC 2026] 已恢复原驱动 cksum=431954359 76368 一致=是
+[Sun Dec 13 12:32:41 UTC 2026] UBSAN GUARD DONE

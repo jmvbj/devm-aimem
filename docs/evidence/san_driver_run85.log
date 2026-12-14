@@ -1,0 +1,49 @@
+# 驱动本体 sanitizer（第 85–88 轮）：ASan 阻塞的定位与 UBSan 关键测试
+# 本文件为本会话终端输出的原样摘录（命令由 /tmp 下临时脚本执行，脚本已删除），日期 2026-12-13
+
+## 1 虚拟机内存
+scripts/qnx_vm_start.sh 新增 QNX_VM_MEM（默认 2048 不变）。用 QNX_VM_MEM=4096 重启：
+  [OK] ssh 就绪, 用时 7s
+  CPU:X86_64 Release:8.0.0  FreeMem:3884MB/4095MB BootTime:Dec 13 10:32:25 UTC 2026
+
+## 2 构建（make devm-aimem-san，见 build_devm_san_run85.log）
+qcc -Vgcc_ntox86_64 -std=gnu11 -O2 -Wall -Wextra -Werror -Iinclude -fsanitize=address,undefined -fno-omit-frame-pointer -g -Isrc src/devm_aimem.c src/journal.c src/recovery.c -o build/x86_64/devm-aimem-san -lslog2 -lcrypto -lpci -lasan -lubsan
+make RC=0，警告数 0；产物 1195552 字节，NEEDED libasan.so.8 libubsan.so.1，__asan_report_* 调用点 1061，__ubsan_handle_* 调用点 2034
+
+## 3 ASan 版在目标机运行（LD_LIBRARY_PATH=/data/san:/proc/boot，ASAN_OPTIONS=detect_leaks=0:symbolize=0）
+3.1 直接启动：
+  This sanitizer is not compatible with enabled ASLR.
+  To disable ASLR, please try "on -ad ./san/devm-aimem-san"
+3.2 on -ad 启动：驱动完成初始化并打印 ready，第一次访问 /dev/aimem 时：
+  [devm-aimem] ready at /dev/aimem  pool=96 MiB block=2048 KiB safety_reserved=32 MiB grace=50 ms
+  AddressSanitizer:DEADLYSIGNAL
+  =================================================================
+  AddressSanitizer:DEADLYSIGNAL
+  AddressSanitizer: nested bug in the same thread, aborting.
+  客户端: ls: /dev/aimem: No such process
+3.3 verbosity=1：ASan 初始化正常（Init done，T0 主线程栈 0x80000，T1 reaper 线程栈 0x40000），崩溃仍发生在首次访问后。
+3.4 handle_segv=0（交给 dumper 写 core）：未访问时驱动正常（tid1 RECEIVE、tid2 CONDVAR）；
+    一次 ls /dev/aimem 后进程结束，生成 /data/var/dumper/devm-aimem-san.core（421920768 字节）。
+    ntox86_64-gdb：Program terminated with signal SIGSEGV；崩溃线程 tid 1（主线程，资源管理器 dispatch 循环）
+      #0 0x000000010054066e   #2 0x00000001004ec539
+    pidin mem（ASLR 关闭，加载地址固定）：libasan.so.8 @1004da000
+    addr2line（SDK libasan.so.8.0.0）：
+      +0x6666e -> __asan::GetCurrentThread()  asan_thread.cpp:441
+      +0x12539 -> __asan::Allocator::QuarantineChunk(...)  asan_allocator.cpp:639
+    即：资源管理器线程处理消息时 free() 进入 ASan 分配器，ASan 取当前线程对象时自身 SIGSEGV。
+3.5 对照：不含任何驱动代码的最小资源管理器（resmgr_attach + dispatch_block 循环，第三个模式另加 procmgr_ability 降权）
+  san_rm    (address,undefined) mode=0/1/2: 首次访问后进程退出，每次 2 次 DEADLYSIGNAL，0 条报告
+  san_rm_as (address)           mode=0/1/2: 同上
+  san_rm_ub (undefined)         mode=0/1/2: 访问正常（nrw-rw-rw- /dev/sanprobe），进程存活，0 条报告
+  san_rm_as 另加 quarantine_size_mb=0:thread_local_quarantine_size_kb=0（以及再加 malloc_context_size=0）：仍崩溃
+结论：崩溃来自 QNX 8.0 SDK 自带 ASan 运行库与资源管理器消息处理的组合，与驱动代码无关；ASan 版驱动在本平台无法完成任何测试。
+
+## 4 UBSan 版关键测试（make devm-aimem-ubsan，见 build_devm_ubsan_run86.log；RC=0，警告 0）
+产物 639424 字节，NEEDED libubsan.so.1，__ubsan_handle_* 调用点 2033；UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=0
+运行方式：tests/run_ubsan_target.sh 临时把 /data/devm-aimem 换成 UBSan 版，结束后恢复（cksum 1650700105 71936，前后一致=是）
+  run86 verify_evidence PCI BAR 配置：TOTAL pass=23 fail=0
+  run87 verify_evidence 系统内存配置：TOTAL pass=23 fail=0
+  run88 T28 PCI BAR 重启后块重叠：VERDICT=PASS  ov_s1_phys=0 ov_b1_phys=4 ov_s1_devino=0 ov_n1_n2=0 s1_corrupt_lines=0 s1_saw_n1_data=0
+  86–88 轮全部 108 个日志中 "runtime error" 条数：0
+说明：UBSan 运行库在目标机上能报告错误，依据是第 69 轮的阴性对照（build_sanitize_run69.log，UBSan 小程序报告了越界写）；
+本轮没有在驱动内部另做故意触发的阴性对照。

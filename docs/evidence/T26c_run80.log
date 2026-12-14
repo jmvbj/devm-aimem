@@ -1,0 +1,109 @@
+驱动配置: /data/aimem_tymem.conf
+# T26c: 客户机重启与驱动 kill -9 对日志及旧持有者的影响
+Sun Dec 13 18:13:16 CST 2026
+QEMU 重置计数(开始): 128
+
+## A 段：驱动运行中有后台持有者与安全层持有者，然后 kill -9 驱动（不重启客户机）
+驱动就绪等待 1 s
+[stubborn 548878] tier=0 holds 8 MiB for 900 s, ignoring pressure
+[stubborn 548886] tier=1 holds 16 MiB for 900 s, ignoring pressure
+--- 驱动日志中的 journal 行
+[devm-aimem] journal: created new
+--- kill -9 之前
+nrw-------  3 root root 224400 2026-12-13 10:13 /dev/shmem/aimem_journal
+2620301952 224400 /dev/shmem/aimem_journal
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=/below4G
+pool    total=96 MiB  safety_used=32  background_used=8  free=56 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+--- kill -9 之后（客户机未重启）
+nrw-------  2 root root 224400 2026-12-13 10:13 /dev/shmem/aimem_journal
+2620301952 224400 /dev/shmem/aimem_journal
+     pid tid name                         prio STATE          Blocked                     
+  548878   1 ./aimem_demo                  10r NANOSLEEP                                  
+  548886   1 ./aimem_demo                  60f NANOSLEEP                                  
+驱动就绪等待 1 s
+--- 驱动重启后的 journal 行
+grep: /tmp/t26c_drv2.log: No such file or directory
+/tmp/t26c_drv.log:[devm-aimem] journal: decoded 2 entries, 0 corrupt, legacy=8388608/16777216 unattributed=0/0
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=/below4G
+pool    total=96 MiB  safety_used=16  background_used=0  free=56 MiB
+recovery legacy_safety=16777216 legacy_bg=8388608 unattributed=0 holders=2 cleared=0 killed=0 journal_lost=0
+--- 宽限期后
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=/below4G
+pool    total=96 MiB  safety_used=16  background_used=0  free=64 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=1 killed=1 journal_lost=0
+     pid tid name                         prio STATE          Blocked                     
+  548886   1 ./aimem_demo                  60f NANOSLEEP                                  
+
+## B 段：驱动与持有者仍在运行，直接发起客户机热重启（shutdown，不带 -b）
+--- 重启前
+CPU:X86_64 Release:8.0.0  FreeMem:1765MB/2047MB BootTime:Dec 13 10:13:08 UTC 2026
+total 0
+nrw-------  3 root root 224400 2026-12-13 10:13 aimem_journal
+dr-xr-xr-x  2 root root      0 2026-12-13 10:13 pci
+dr-xr-xr-x  2 root root      0 2026-12-13 10:13 slogger2
+     pid tid name                         prio STATE          Blocked                     
+  548886   1 ./aimem_demo                  60f NANOSLEEP                                  
+     pid tid name                         prio STATE          Blocked                     
+  692239   1 ./devm-aimem                  10r RECEIVE        1                           
+Sun Dec 13 10:13:30 UTC 2026
+Connection to 127.0.0.1 closed by remote host.
+shutdown 返回码 255 (连接被远端关闭属正常)
+ssh 恢复，用时 1 s
+QEMU 重置计数: 128 -> 136
+--- 重启后
+CPU:X86_64 Release:8.0.0  FreeMem:1858MB/2047MB BootTime:Dec 13 10:13:31 UTC 2026
+--- /dev/shmem
+total 0
+dr-xr-xr-x  2 root root 0 2026-12-13 10:13 pci
+dr-xr-xr-x  2 root root 0 2026-12-13 10:13 slogger2
+--- 日志文件
+ls: /dev/shmem/aimem_journal: No such file or directory
+--- 旧持有者
+     pid tid name                         prio STATE          Blocked                     
+--- /data 标记文件
+Sun Dec 13 10:13:30 UTC 2026
+驱动就绪等待 1 s
+--- 驱动重启后的 journal 行
+[devm-aimem] journal: created new
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=/below4G
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+nrw-------  3 root root 224400 2026-12-13 10:13 /dev/shmem/aimem_journal
+
+## C 段：shutdown -b（关机不重启）对照，附监视器取证
+ -S type  Shutdown type. Type: system|reboot (default:reboot).
+ -b       Shut down but do not reboot (equivalent to "-S system").
+C 段前 QEMU 重置计数=136 控制台字节=13116
+Connection to 127.0.0.1 closed by remote host.
+shutdown -b 返回码 255
+--- 20 s 后 ssh 探测
+Connection timed out during banner exchange
+探测返回码 255
+--- 监视器 info status
+VM status: running
+--- 各 CPU 状态（说明：正常空闲的客户机也会处于 HLT，此项不能区分“已停机”与“空闲”，区分依据是重置计数与 ssh）
+--- CPU0
+RIP=ffff80000004a2a1 RFL=00003283 HLT=1 
+--- CPU1
+RIP=ffff80000004a2a1 RFL=00003283 HLT=1 
+--- CPU2
+RIP=ffff80000004a2a1 RFL=00003283 HLT=1 
+--- CPU3
+RIP=ffff80000004a2a1 RFL=00003283 HLT=1 
+C 段后 QEMU 重置计数=136（与 C 段前相同表示客户机没有复位）
+--- 用监视器 system_reset 恢复
+ssh 恢复，用时 0 s
+QEMU 重置计数(结束): 144
+CPU:X86_64 Release:8.0.0  FreeMem:1857MB/2047MB BootTime:Dec 13 10:14:07 UTC 2026
+pci
+slogger2
+### T26c END

@@ -1,0 +1,132 @@
+# T22: driver kill -9 + restart: stubborn background holder killed, safety holder kept, cooperating client untouched, exited holder cleared
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 10:43:46 UTC 2026
+
+pids: A(background stubborn)=7491586 B(safety stubborn)=7491606 C(d8_client)=7491607 E(exits early)=7491609
+--- before driver kill
+pool    total=96 MiB  safety_used=32  background_used=32  free=32 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+E exited while driver was down
+pid 7491586 alive while driver down
+pid 7491606 alive while driver down
+pid 7491607 alive while driver down
+--- driver restarted +1 s (inside Recovery_Grace)
+pool    total=96 MiB  safety_used=16  background_used=8  free=32 MiB
+recovery legacy_safety=16777216 legacy_bg=25165824 unattributed=0 holders=3 cleared=1 killed=0 journal_lost=0
+holders=3
+legacy_bytes_background=25165824
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=1
+killed=0
+journal_lost=0
+lost_unacked=0
+--- after Recovery_Grace
+pool    total=96 MiB  safety_used=16  background_used=8  free=56 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=4 killed=1 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=4
+killed=1
+journal_lost=0
+lost_unacked=0
+--- restart +9 s
+pool    total=96 MiB  safety_used=16  background_used=8  free=56 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=4 killed=1 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=4
+killed=1
+journal_lost=0
+lost_unacked=0
+alive after grace: A=0 B=1 C=1
+--- after cooperating client C exited
+pool    total=96 MiB  safety_used=16  background_used=0  free=64 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=4 killed=1 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=4
+killed=1
+journal_lost=0
+lost_unacked=0
+--- after safety holder B exited
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=5 killed=1 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=5
+killed=1
+journal_lost=0
+lost_unacked=0
+--- slog2info RECOVERY records
+Dec 13 10:42:31.009             devm_aimem.4718614                aimem      0  RECOVERY: PCI BAR blocks quarantined=0 free=48
+Dec 13 10:43:48.126             devm_aimem.7471119                aimem      0  RECOVERY: PCI BAR blocks quarantined=0 free=48
+Dec 13 10:43:55.221             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR blocks quarantined=24 free=24
+Dec 13 10:43:55.264             devm_aimem.7675919                aimem      0  RECOVERY: decision=KEEP pid=7491606 tier=safety bytes=16777216 identity=match maps=holds
+Dec 13 10:43:55.264             devm_aimem.7675919                aimem      0  RECOVERY: decision=WAIT pid=7491586 tier=background bytes=16777216 identity=match maps=holds
+Dec 13 10:43:55.264             devm_aimem.7675919                aimem      0  RECOVERY: decision=CLEAR pid=7491609 tier=background bytes=8388608 identity=absent maps=error
+Dec 13 10:43:55.265             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 24 released after old holder pid=7491609 cleared
+Dec 13 10:43:55.265             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 25 released after old holder pid=7491609 cleared
+Dec 13 10:43:55.265             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 26 released after old holder pid=7491609 cleared
+Dec 13 10:43:55.266             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 27 released after old holder pid=7491609 cleared
+Dec 13 10:43:55.266             devm_aimem.7675919                aimem      0  RECOVERY: decision=WAIT pid=7491607 tier=background bytes=8388608 identity=match maps=holds
+Dec 13 10:43:56.265             devm_aimem.7675919                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:43:56.265             devm_aimem.7675919                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=7491586 tier=background identity=match maps=holds
+Dec 13 10:43:56.265             devm_aimem.7675919                aimem      0  RECOVERY: decision=WAIT pid=7491607 tier=background bytes=8388608 identity=match maps=free
+Dec 13 10:43:57.267             devm_aimem.7675919                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:43:57.279             devm_aimem.7675919                aimem      0  RECOVERY: decision=KILL pid=7491586 tier=background bytes=16777216 identity=match maps=holds note=sigkill-confirmed-gone
+Dec 13 10:43:57.280             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 16 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.280             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 17 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.280             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 18 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.281             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 19 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.281             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 20 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.282             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 21 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.283             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 22 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.283             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 23 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.284             devm_aimem.7675919                aimem      0  RECOVERY: decision=CLEAR pid=7491607 tier=background bytes=8388608 identity=match maps=free
+Dec 13 10:43:57.285             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 28 released after old holder pid=7491607 cleared
+Dec 13 10:43:57.286             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 29 released after old holder pid=7491607 cleared
+Dec 13 10:43:57.286             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 30 released after old holder pid=7491607 cleared
+Dec 13 10:43:57.287             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 31 released after old holder pid=7491607 cleared
+Dec 13 10:43:58.268             devm_aimem.7675919                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:43:59.271             devm_aimem.7675919                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:44:00.280             devm_aimem.7675919                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:44:03.292             devm_aimem.7675919                aimem      0  RECOVERY: decision=CLEAR pid=7491606 tier=safety bytes=16777216 identity=absent maps=error
+Dec 13 10:44:03.294             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 8 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.295             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 9 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.296             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 10 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.298             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 11 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.300             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 12 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.301             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 13 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.301             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 14 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.302             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 15 released after old holder pid=7491606 cleared
+[      1 ms] connected: weights 16 MiB, arena 8 MiB
+[   2089 ms] driver lost: ping=Bad file descriptor | old weights still readable+intact | old arena still read/write
+[   6088 ms] reconnected; old weights were still intact; remap 'yolo': OK, same checksum
+[   6088 ms] old arena orphaned=1
+[   6089 ms] new arena: OK
+B recheck records=5 interval min=1001 ms max=1009 ms
+values: restart+1s killed=0 cleared=1 legacy_bg=25165824 legacy_safety=16777216 holders=3; restart+9s legacy_safety=16777216 killed=1 legacy_bg=0; C gone background_used=0; B gone legacy_safety=0 killed=1
+sub-results: a=1 b=1 c=1 d=1 e=1

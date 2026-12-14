@@ -1,0 +1,10 @@
+[devm-aimem] journal: both headers corrupt, reinitialised, lost_count=1
+[devm-aimem] arena backend: PCI 1af4:1110 BAR2 @0xf0000000, 48 blocks of 2048 KiB (zeroed on release)
+[devm-aimem] manifest: model yolo id=1 tier=safety fnv=0x1cfe6b13a53df6dc
+[devm-aimem] manifest: model llm id=2 tier=background fnv=0x077d2ec9ad41cfaf
+[devm-aimem] manifest: asset hdmap id=3 read-only fnv=0x59cf3a4c78c67520 readers=restricted
+[devm-aimem] manifest: asset calib id=4 read-only fnv=0x413bb084cdf1504f
+[devm-aimem] selftest: posix_spawn -> Operation not permitted
+[devm-aimem] selftest: physical memory map -> Operation not permitted
+[devm-aimem] selftest: I/O privilege -> Operation not permitted
+[devm-aimem] ready at /dev/aimem  pool=96 MiB block=2048 KiB safety_reserved=32 MiB grace=50 ms

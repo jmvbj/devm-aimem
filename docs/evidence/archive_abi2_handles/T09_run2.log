@@ -1,0 +1,16 @@
+# T09: background LLM ignores the notification
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sat Dec 12 12:43:47 UTC 2026
+
+[safety 24109077] tier=1 granted 32 MiB in 158.1 ms (held by driver 50 ms, reclaimed 0 blocks)
+events  notified=3 yielded_blocks=16 forced_blocks=8 ocb_reclaims=0 oom=2 denied=0 held=0
+[llm 24092691] tier=0 arena 8 MiB (max 64)  [deaf: ignores pressure]
+[llm 24092691] KV cache grew to 16 MiB
+[llm 24092691] KV cache grew to 24 MiB
+[llm 24092691] KV cache grew to 32 MiB
+[llm 24092691] KV cache grew to 40 MiB
+[llm 24092691] KV cache grew to 48 MiB
+[llm 24092691] KV cache grew to 56 MiB
+[llm 24092691] KV cache grew to 64 MiB
+[llm 24092691] FAULT (signal 11): memory was revoked by the driver
+[llm 24092691] done: context=64 MiB pressure_events=0 faults=1 head_intact=n/a

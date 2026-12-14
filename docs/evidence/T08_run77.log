@@ -1,0 +1,25 @@
+# T08: safety burst, background LLM cooperates
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 09:59:52 UTC 2026
+
+pool    total=96 MiB  safety_used=16  background_used=64  free=16 MiB
+arena   id=2 pid=42385430 tier=background prio=10 blocks=32 target=32
+[safety 42418199] tier=1 granted 48 MiB in 121.3 ms (held by driver 3 ms, reclaimed 0 blocks)
+pool    total=96 MiB  safety_used=16  background_used=32  free=48 MiB
+events  notified=2 yielded_blocks=16 forced_blocks=0 ocb_reclaims=0 oom=2 denied=0 held=0
+arena   id=2 pid=42385430 tier=background prio=10 blocks=16 target=16
+[llm 42385430] tier=0 arena 8 MiB (max 64)
+[llm 42385430] KV cache grew to 16 MiB
+[llm 42385430] KV cache grew to 24 MiB
+[llm 42385430] KV cache grew to 32 MiB
+[llm 42385430] KV cache grew to 40 MiB
+[llm 42385430] KV cache grew to 48 MiB
+[llm 42385430] KV cache grew to 56 MiB
+[llm 42385430] KV cache grew to 64 MiB
+[llm 42385430] PRESSURE: keep 48 MiB (deadline 49 ms) -> context truncated 64 -> 48 MiB
+[llm 42385430] PRESSURE: keep 32 MiB (deadline 48 ms) -> context truncated 48 -> 32 MiB
+[llm 42385430] KV cache grew to 40 MiB
+[llm 42385430] KV cache grew to 48 MiB
+[llm 42385430] KV cache grew to 56 MiB
+[llm 42385430] KV cache grew to 64 MiB
+[llm 42385430] done: context=64 MiB pressure_events=2 faults=0 head_intact=yes

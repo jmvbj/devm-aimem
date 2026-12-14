@@ -1,0 +1,10 @@
+# T17: the driver itself is killed and restarted
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sat Dec 12 17:39:38 UTC 2026
+
+[      3 ms] connected: weights 16 MiB, arena 8 MiB
+[   2032 ms] driver lost: ping=Bad file descriptor | old weights still readable+intact | old arena still read/write
+[   4453 ms] reconnected; old weights were still intact; remap 'yolo': OK, same checksum
+[   4453 ms] old arena orphaned=1
+[   4456 ms] new arena: OK
+[   8043 ms] done (driver_up=1)

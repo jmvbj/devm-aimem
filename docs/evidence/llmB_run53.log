@@ -1,0 +1,10 @@
+[llm 306618384] tier=0 arena 8 MiB (max 64)  [deaf: ignores pressure]
+[llm 306618384] KV cache grew to 16 MiB
+[llm 306618384] KV cache grew to 24 MiB
+[llm 306618384] KV cache grew to 32 MiB
+[llm 306618384] KV cache grew to 40 MiB
+[llm 306618384] KV cache grew to 48 MiB
+[llm 306618384] KV cache grew to 56 MiB
+[llm 306618384] KV cache grew to 64 MiB
+[llm 306618384] FAULT (signal 11): memory was revoked by the driver
+[llm 306618384] done: context=64 MiB pressure_events=0 faults=1 head_intact=n/a

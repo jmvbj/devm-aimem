@@ -1,0 +1,76 @@
+# qcc sanitizer 支持探测（run69）
+Sun Dec 13 17:08:03 CST 2026
+cc: targets available in /home/xie/qnx800/host/linux/x86_64/etc/qcc:
+	12.2.0,gcc_ntox86_64_gpp
+	12.2.0,gcc_ntoaarch64le_gpp
+== -fsanitize=address: 仅编译(-c)
+编译退出码=0
+== -fsanitize=address: 链接 devm-aimem（不加运行库）
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/fileF74nGd_qcc_373982/devm_aimem.o: in function `fill_stats':
+devm_aimem.c:(.text+0x41f): undefined reference to `__asan_report_load1'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x427): undefined reference to `__asan_report_load4'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x42c): undefined reference to `__asan_report_load8'
+...（共 1088 处 undefined reference）
+链接退出码=1
+== -fsanitize=address: 链接 devm-aimem，显式加 -lasan（qcc 不会自动链接运行库）
+链接退出码=0（0 为成功）
+== -fsanitize=undefined: 仅编译(-c)
+编译退出码=0
+== -fsanitize=undefined: 链接 devm-aimem（不加运行库）
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/file6QI6UD_qcc_374019/devm_aimem.o: in function `own_add':
+devm_aimem.c:(.text+0x239): undefined reference to `__ubsan_handle_type_mismatch_v1'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x24d): undefined reference to `__ubsan_handle_pointer_overflow'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x261): undefined reference to `__ubsan_handle_type_mismatch_v1'
+...（共 1853 处 undefined reference）
+链接退出码=1
+== -fsanitize=undefined: 链接 devm-aimem，显式加 -lubsan（qcc 不会自动链接运行库）
+链接退出码=0（0 为成功）
+make 退出码=0
+## SDK target 侧 sanitizer 运行库
+/home/xie/qnx800/target/qnx/x86_64/lib/libasan.so.8.0.0
+/home/xie/qnx800/target/qnx/x86_64/lib/libasan.so
+/home/xie/qnx800/target/qnx/x86_64/lib/libasan.so.8
+/home/xie/qnx800/target/qnx/x86_64/lib/libubsan.so
+/home/xie/qnx800/target/qnx/x86_64/lib/libubsan.so.1.0.0
+/home/xie/qnx800/target/qnx/x86_64/lib/libubsan.so.1
+/home/xie/qnx800/target/qnx/x86_64/lib/gcc/12.2.0/libasan.a
+/home/xie/qnx800/target/qnx/x86_64/lib/gcc/12.2.0/libasan.so
+/home/xie/qnx800/target/qnx/x86_64/lib/gcc/12.2.0/libubsan.a
+/home/xie/qnx800/target/qnx/x86_64/lib/gcc/12.2.0/libubsan.so
+## 小程序：显式 -lasan/-lubsan 构建
+== -fsanitize=address -lasan
+rc=0
+-rwxr-xr-x 1 xie xie 10968 Dec 13 17:08 b_address
+== -fsanitize=undefined -lubsan
+rc=0
+-rwxr-xr-x 1 xie xie 11176 Dec 13 17:08 b_undefined
+/home/xie/qnx800/target/qnx/x86_64/lib/libasan.so
+/home/xie/qnx800/target/qnx/x86_64/lib/libasan.so.8
+/home/xie/qnx800/target/qnx/x86_64/lib/libasan.so.8.0.0
+/home/xie/qnx800/target/qnx/x86_64/lib/libubsan.so
+/home/xie/qnx800/target/qnx/x86_64/lib/libubsan.so.1
+## 目标机运行小程序（libasan/libubsan 拷到 /data/san）
+ 0x0000000000000001 (NEEDED)             Shared library: [libasan.so.8]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+ 0x0000000000000001 (NEEDED)             Shared library: [libstdc++.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libm.so.3]
+ 0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+ 0x0000000000000001 (NEEDED)             Shared library: [libgcc_s.so.1]
+libstdc++.so.6
+== asan 越界写
+This sanitizer needs at least 3G of RAM.
+rc=0
+== ubsan 正常运行
+b.c:3:68: runtime error: store to address 0x0058a4690568 with insufficient space for an object of type 'char'
+0x0058a4690568: note: pointer points here
+ 00 00 00 00  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00  81 3d 00 00 00 00 00 00  00 00 00 00
+              ^ 
+x
+rc=0
+## 目标机内存
+CPU:X86_64 Release:8.0.0  FreeMem:1849MB/2047MB BootTime:Dec 13 08:52:55 UTC 2026

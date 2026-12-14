@@ -1,0 +1,28 @@
+# T26: 整机重启后 /dev/shmem/aimem_journal 的保留情况
+Sun Dec 13 15:12:14 CST 2026
+## 重启前：启动两个持有者后 kill -9 驱动，使日志里留下条目
+驱动就绪等待 2 s
+[stubborn 606229] tier=0 holds 8 MiB for 600 s, ignoring pressure
+[stubborn 606230] tier=1 holds 16 MiB for 600 s, ignoring pressure
+--- /dev/shmem（重启前）
+total 0
+nrw-------  2 root root 221328 2026-12-13 07:12 aimem_journal
+dr-xr-xr-x  2 root root      0 2026-12-13 07:12 pci
+dr-xr-xr-x  2 root root      0 2026-12-13 07:12 slogger2
+--- 日志文件 cksum 与头 64 字节（重启前）
+1739651955 221328 /dev/shmem/aimem_journal
+0000000 4941 4a4d 0001 0000 b040 0001 0000 0000
+0000010 0002 0000 0000 0000 0000 0080 0000 0000
+0000020 0000 0100 0000 0000 0000 0000 0000 0000
+0000030 0000 0000 0000 0000 2ee1 829f 5c92 eb3b
+0000040
+--- 启动时间
+CPU:X86_64 Release:8.0.0  FreeMem:1837MB/2047MB BootTime:Dec 13 07:10:45 UTC 2026
+--- /data 是否持久（写入标记文件）
+Sun Dec 13 07:12:23 UTC 2026
+## 发出重启命令（shutdown -b）
+Connection to 127.0.0.1 closed by remote host.
+shutdown 命令返回码: 255
+## 等待虚拟机重新可 ssh（最长 240 s）
+重新可 ssh: 0，用时 152 s
+虚拟机未在 240 s 内恢复

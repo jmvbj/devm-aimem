@@ -1,0 +1,10 @@
+# build output
+build/
+# python virtualenv for property tests (recreate with: python3 -m venv tests/pbt/.venv)
+tests/pbt/.venv/
+tests/pbt/__pycache__/
+*.pyc
+# signing private keys are never committed; generate your own (see README)
+keys/*signing*.pem
+# local scratch
+*_tmp_*.sh

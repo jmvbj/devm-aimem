@@ -1,0 +1,18 @@
+# T11: 1 kHz control loop: idle, contention through /dev/aimem, same contention without it
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sat Dec 12 14:49:11 UTC 2026
+
+[ctl_loop baseline] mode=TIMER_PRECISE prio=70 policy=FIFO cycles=12000 misses(>1 period or merged)=38 overruns=13
+[ctl_loop baseline] mean period=1006.661 us (drift of the timer against CLOCK_MONOTONIC)
+[ctl_loop baseline] period jitter |T-1ms| us: p50=48 p99=522 p99.9=1761 max=4220
+[ctl_loop baseline] histogram us: <=10:2020 <=25:1876 <=50:2241 <=100:2501 <=250:2622 <=500:598 <=1000:104 >1000:25
+[ctl_loop through_aimem] mode=TIMER_PRECISE prio=70 policy=FIFO cycles=12000 misses(>1 period or merged)=43 overruns=12
+[ctl_loop through_aimem] mean period=1005.585 us (drift of the timer against CLOCK_MONOTONIC)
+[ctl_loop through_aimem] period jitter |T-1ms| us: p50=48 p99=514 p99.9=1783 max=4647
+[ctl_loop through_aimem] histogram us: <=10:1964 <=25:1839 <=50:2388 <=100:2654 <=250:2530 <=500:488 <=1000:94 >1000:31
+[ctl_loop plain_memory] mode=TIMER_PRECISE prio=70 policy=FIFO cycles=12000 misses(>1 period or merged)=86 overruns=19
+[ctl_loop plain_memory] mean period=1009.276 us (drift of the timer against CLOCK_MONOTONIC)
+[ctl_loop plain_memory] period jitter |T-1ms| us: p50=54 p99=897 p99.9=1745 max=7110
+[ctl_loop plain_memory] histogram us: <=10:2141 <=25:1722 <=50:1935 <=100:2388 <=250:2743 <=500:755 <=1000:232 >1000:65
+events  notified=6 yielded_blocks=40 forced_blocks=8 ocb_reclaims=1 oom=9 denied=2 held=0
+p99 us / misses per 12000: idle 522/38, through /dev/aimem 514/43, same workload without it 897/86

@@ -1,0 +1,7 @@
+# T19: invalid configuration
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Mon Dec 14 12:41:51 UTC 2026
+
+config:3: invalid 'bogus_key'
+[devm-aimem] refusing to start: bad config /data/bad.conf
+exit=1

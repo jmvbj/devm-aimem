@@ -1,0 +1,7 @@
+# T10: kill -9 of a holder
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Mon Dec 14 12:56:23 UTC 2026
+
+pool    total=96 MiB  safety_used=16  background_used=16  free=64 MiB
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+events  notified=3 yielded_blocks=16 forced_blocks=8 ocb_reclaims=1 oom=2 denied=0 held=0

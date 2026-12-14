@@ -1,0 +1,12 @@
+devm-aimem
+Copyright 2026 jmvbj
+
+This product includes software developed as an entry for the
+QNX Global Hackathon 2026.
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
+
+This repository does not include the QNX Software Development Platform
+(SDP 8.0). Building requires a licensed QNX SDP 8.0 installation, which
+is governed by its own license from BlackBerry QNX and is not
+redistributed here.

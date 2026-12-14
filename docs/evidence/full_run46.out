@@ -1,0 +1,25 @@
+[PASS] T00 SHM_ANON / SEAL / REVOCABLE / subrange handle / revoke T00_run46.log
+[PASS] T01 vault is anonymous: no name to open T01_run46.log
+[PASS] T02 zero-copy: 2 x 16 MiB mapped, free memory -1 MB T02_run46.log
+[PASS] T03 PROT_WRITE map and mprotect refused, store faults, checksum unchanged T03_run46.log
+[PASS] T04 subrange: beyond end / shifted offset refused T04_run46.log
+[PASS] T06 weights map only for the process + connection the driver authorized (inherited fd / other connection refused) T04_run46.log
+[PASS] T05 SHMCTL_SEAL blocks layout change (EPERM) T00_run46.log
+[PASS] T07 background 40 + 32 MiB > 64 MiB cap -> ENOMEM T07_run46.log
+[PASS] T08 safety 48 MiB granted after background yielded T08_run46.log
+[PASS] T15 retained KV-cache intact after partial reclaim T08_run46.log
+[PASS] T16 yield within grace: no fault in the LLM T08_run46.log
+[PASS] T09 revoked after grace (~50 ms); holder faults on access T09_run46.log
+[PASS] T10 16 MiB returned within 100 ms of kill -9 T10_run46.log
+[PASS] T13 unknown uid denied; non-loader cannot register; 60f does not make uid 1001 safety T13_run46.log
+[PASS] T14 reservation beyond safety share -> ENOSPC; beyond model workspace -> ENOMEM T14_run46.log
+[PASS] T20 16 MiB from reservation, max of 5 = 0.6 ms (< 5 ms) T20_run46.log
+[PASS] T18 second copy registered, vault use unchanged (28 MiB) T18_run46.log
+[PASS] T12 spawn / phys map / I/O denied after start, abilities locked T12_run46.log
+[PASS] T19 invalid config -> refuses to start T19_run46.log
+[MEASURED] T11 idle 390/8  aimem 715/50  plain 474/16
+[PASS] T21 200 remaps on one connection; 4000 weight lookups never mapped, none refused; 4800 unused block handles (limit 4096) returned on release; safety served T21_run46.log
+[PASS] T22 after driver kill -9 + restart: stubborn background holder killed after grace, background_used 0; safety holder kept (16 MiB legacy, released to 0); d8_client untouched; exited holder cleared without a kill; recheck every ~1 s (n=5, 1000-1002 ms) T22_run46.log
+[PASS] T17 mappings survive driver crash; reconnect + remap after restart T17_run46.log
+### TOTAL pass=22 fail=0
+### END

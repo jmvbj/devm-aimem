@@ -1,0 +1,109 @@
+# T27: 映射表读取失败（maps=error）故障注入
+配置: /data/aimem_pcibar.conf
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 10:10:20 UTC 2026
+
+注入标记字符串计数（grep -c AIMEM_TEST_MAPFAIL）：devm-aimem-fi=2 默认 devm-aimem=0
+
+## A 段：第 2 代驱动=./devm-aimem-fi 注入目标=bg
+持有者: 后台层 pid=63668245 ([stubborn 63668245] tier=0 holds 8 MiB for 150 s, ignoring pressure)  安全层 pid=63668246 ([stubborn 63668246] tier=1 holds 8 MiB for 150 s, ignoring pressure)
+第 1 代驱动已 kill -9，残留驱动进程数=0（必须为 0）
+第 2 代启动，AIMEM_TEST_MAPFAIL=63668245
+宽限期后（约 12 s）：后台层 pid=63668245 存活=0；安全层 pid=63668246 存活=1
+--- 驱动日志（第 2 代）中的注入提示
+[devm-aimem] FAULT-INJECT: DCMD_PROC_MAPINFO fails for pid=63668245
+[devm-aimem] journal: decoded 2 entries, 0 corrupt, legacy=8388608/8388608 unattributed=0/0
+--- 审计：后台层 pid=63668245
+RECOVERY: pid=63668245 map table read failed, treated as holding
+RECOVERY: decision=WAIT pid=63668245 tier=background bytes=8388608 identity=match maps=error
+RECOVERY: pid=63668245 map table read failed, treated as holding
+RECOVERY: recheck#1 decision=WAIT pid=63668245 tier=background identity=match maps=error
+RECOVERY: pid=63668245 map table read failed, treated as holding
+RECOVERY: pid=63668245 map table read failed, treated as holding
+RECOVERY: decision=KILL pid=63668245 tier=background bytes=8388608 identity=match maps=error note=sigkill-confirmed-gone
+RECOVERY: PCI BAR block 12 released after old holder pid=63668245 cleared
+RECOVERY: PCI BAR block 13 released after old holder pid=63668245 cleared
+RECOVERY: PCI BAR block 14 released after old holder pid=63668245 cleared
+RECOVERY: PCI BAR block 15 released after old holder pid=63668245 cleared
+--- 审计：安全层 pid=63668246
+RECOVERY: decision=KEEP pid=63668246 tier=safety bytes=8388608 identity=match maps=holds
+RECOVERY: recheck#1 decision=KEEP pid=63668246 tier=safety identity=match maps=holds
+RECOVERY: recheck#2 decision=KEEP pid=63668246 tier=safety identity=match maps=holds
+RECOVERY: recheck#3 decision=KEEP pid=63668246 tier=safety identity=match maps=holds
+RECOVERY: recheck#4 decision=KEEP pid=63668246 tier=safety identity=match maps=holds
+RECOVERY: recheck#5 decision=KEEP pid=63668246 tier=safety identity=match maps=holds
+--- aimemctl status（recovery 行）
+pool    total=96 MiB  safety_used=16  background_used=0  free=72 MiB
+recovery legacy_safety=8388608 legacy_bg=0 unattributed=0 holders=1 cleared=1 killed=1 journal_lost=0
+
+## B 段：第 2 代驱动=./devm-aimem-fi 注入目标=sf
+持有者: 后台层 pid=64098325 ([stubborn 64098325] tier=0 holds 8 MiB for 150 s, ignoring pressure)  安全层 pid=64098326 ([stubborn 64098326] tier=1 holds 8 MiB for 150 s, ignoring pressure)
+第 1 代驱动已 kill -9，残留驱动进程数=0（必须为 0）
+第 2 代启动，AIMEM_TEST_MAPFAIL=64098326
+宽限期后（约 12 s）：后台层 pid=64098325 存活=0；安全层 pid=64098326 存活=1
+--- 驱动日志（第 2 代）中的注入提示
+[devm-aimem] journal: decoded 2 entries, 0 corrupt, legacy=8388608/8388608 unattributed=0/0
+[devm-aimem] FAULT-INJECT: DCMD_PROC_MAPINFO fails for pid=64098326
+--- 审计：后台层 pid=64098325
+RECOVERY: decision=WAIT pid=64098325 tier=background bytes=8388608 identity=match maps=holds
+RECOVERY: recheck#1 decision=WAIT pid=64098325 tier=background identity=match maps=holds
+RECOVERY: decision=KILL pid=64098325 tier=background bytes=8388608 identity=match maps=holds note=sigkill-confirmed-gone
+RECOVERY: PCI BAR block 12 released after old holder pid=64098325 cleared
+RECOVERY: PCI BAR block 13 released after old holder pid=64098325 cleared
+RECOVERY: PCI BAR block 14 released after old holder pid=64098325 cleared
+RECOVERY: PCI BAR block 15 released after old holder pid=64098325 cleared
+--- 审计：安全层 pid=64098326
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: decision=KEEP pid=64098326 tier=safety bytes=8388608 identity=match maps=error
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: recheck#1 decision=KEEP pid=64098326 tier=safety identity=match maps=error
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: recheck#2 decision=KEEP pid=64098326 tier=safety identity=match maps=error
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: recheck#3 decision=KEEP pid=64098326 tier=safety identity=match maps=error
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: recheck#4 decision=KEEP pid=64098326 tier=safety identity=match maps=error
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: recheck#5 decision=KEEP pid=64098326 tier=safety identity=match maps=error
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: pid=64098326 map table read failed, treated as holding
+RECOVERY: pid=64098326 map table read failed, treated as holding
+--- aimemctl status（recovery 行）
+pool    total=96 MiB  safety_used=16  background_used=0  free=72 MiB
+recovery legacy_safety=8388608 legacy_bg=0 unattributed=0 holders=1 cleared=1 killed=1 journal_lost=0
+
+## D 段：第 2 代驱动=./devm-aimem 注入目标=ctl
+持有者: 后台层 pid=64524310 ([stubborn 64524310] tier=0 holds 8 MiB for 150 s, ignoring pressure)  安全层 pid=64528405 ([stubborn 64528405] tier=1 holds 8 MiB for 150 s, ignoring pressure)
+第 1 代驱动已 kill -9，残留驱动进程数=0（必须为 0）
+第 2 代启动，AIMEM_TEST_MAPFAIL=64524310
+宽限期后（约 12 s）：后台层 pid=64524310 存活=0；安全层 pid=64528405 存活=1
+--- 驱动日志（第 2 代）中的注入提示
+[devm-aimem] journal: decoded 2 entries, 0 corrupt, legacy=8388608/8388608 unattributed=0/0
+--- 审计：后台层 pid=64524310
+RECOVERY: decision=WAIT pid=64524310 tier=background bytes=8388608 identity=match maps=holds
+RECOVERY: recheck#1 decision=WAIT pid=64524310 tier=background identity=match maps=holds
+RECOVERY: decision=KILL pid=64524310 tier=background bytes=8388608 identity=match maps=holds note=sigkill-confirmed-gone
+RECOVERY: PCI BAR block 12 released after old holder pid=64524310 cleared
+RECOVERY: PCI BAR block 13 released after old holder pid=64524310 cleared
+RECOVERY: PCI BAR block 14 released after old holder pid=64524310 cleared
+RECOVERY: PCI BAR block 15 released after old holder pid=64524310 cleared
+--- 审计：安全层 pid=64528405
+RECOVERY: decision=KEEP pid=64528405 tier=safety bytes=8388608 identity=match maps=holds
+RECOVERY: recheck#1 decision=KEEP pid=64528405 tier=safety identity=match maps=holds
+RECOVERY: recheck#2 decision=KEEP pid=64528405 tier=safety identity=match maps=holds
+RECOVERY: recheck#3 decision=KEEP pid=64528405 tier=safety identity=match maps=holds
+RECOVERY: recheck#4 decision=KEEP pid=64528405 tier=safety identity=match maps=holds
+RECOVERY: recheck#5 decision=KEEP pid=64528405 tier=safety identity=match maps=holds
+--- aimemctl status（recovery 行）
+pool    total=96 MiB  safety_used=16  background_used=0  free=72 MiB
+recovery legacy_safety=8388608 legacy_bg=0 unattributed=0 holders=1 cleared=1 killed=1 journal_lost=0
+
+## 判定
+A（后台层读失败）: 后台层被结束=是 审计 KILL+maps=error 条数=1 安全层仍存活=1（其审计 KEEP+maps=holds 条数=6） 驱动日志注入提示=1 -> 1
+B（安全层读失败）: 安全层仍存活=1 审计 KEEP+maps=error 条数=6 对安全层的 KILL 条数=0 驱动日志注入提示=1 -> 1
+D（对照，默认构建带同样变量）: 后台层被结束=是 审计 KILL+maps=holds 条数=1 maps=error 条数=0 注入提示行数=0 -> 1
+### T27 SUMMARY a=1 b=1 d=1

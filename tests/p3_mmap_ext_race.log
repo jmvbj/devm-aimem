@@ -1,0 +1,21 @@
+# probe_mmap_ext Q7: 服务端回复 _IO_MMAP 后立即 shm_revoke（最坏时序）
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+=== root
+PASS Q1 不占句柄名额: 服务端上限=4，客户端映射成功 200/200 次（errno=0），关 fd 后内容全部正确；平均 81.3 us，最慢 697.4 us
+PASS Q3 不随 fork 继承: fork 子进程访问父进程映射：不可访问（不继承）
+PASS Q4 MAP_FIXED 拼接: 块3+块0 拼接：前半=0xa3 后半=0xa0（期望 0xa3/0xa0）
+PASS Q5 服务端策略生效: 越界偏移映射被拒 errno=6；只读 fd 请求写映射被拒 errno=13
+FAIL Q7 回复后立即吊销，映射不能逃过: 5000 轮：mmap 成功 5000 次，其中吊销后仍可访问 4882 次；mmap 直接失败 0 次
+PASS Q2a 按进程吊销: devctl 吊销子进程 rc=0；子进程映射已失效；父进程映射不受影响
+PASS Q2b 吊销后旧映射失效且不能重映射: 吊销自身 rc=0；访问旧映射结果=-11（负数为信号）；再次映射被拒绝 errno=13
+RESULT pass=6 fail=1
+exit=1
+=== uid 1003
+PASS Q1 不占句柄名额: 服务端上限=4，客户端映射成功 200/200 次（errno=0），关 fd 后内容全部正确；平均 63.7 us，最慢 169.4 us
+PASS Q3 不随 fork 继承: fork 子进程访问父进程映射：不可访问（不继承）
+PASS Q4 MAP_FIXED 拼接: 块3+块0 拼接：前半=0xa3 后半=0xa0（期望 0xa3/0xa0）
+PASS Q5 服务端策略生效: 越界偏移映射被拒 errno=6；只读 fd 请求写映射被拒 errno=13
+FAIL Q7 回复后立即吊销，映射不能逃过: 5000 轮：mmap 成功 5000 次，其中吊销后仍可访问 4908 次；mmap 直接失败 0 次
+PASS Q2a 按进程吊销: devctl 吊销子进程 rc=0；子进程映射已失效；父进程映射不受影响
+PASS Q2b 吊销后旧映射失效且不能重映射: 吊销自身 rc=0；访问旧映射结果=-11（负数为信号）；再次映射被拒绝 errno=13
+RESULT pass=6 fail=1

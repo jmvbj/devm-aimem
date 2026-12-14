@@ -1,0 +1,4 @@
+[ctl_loop plain_memory] mode=TIMER_PRECISE prio=70 policy=FIFO cycles=12000 misses(>1 period or merged)=18 overruns=0
+[ctl_loop plain_memory] mean period=1002.571 us (drift of the timer against CLOCK_MONOTONIC)
+[ctl_loop plain_memory] period jitter |T-1ms| us: p50=68 p99=531 p99.9=1253 max=3196
+[ctl_loop plain_memory] histogram us: <=10:1290 <=25:1437 <=50:2097 <=100:2793 <=250:3260 <=500:982 <=1000:123 >1000:18

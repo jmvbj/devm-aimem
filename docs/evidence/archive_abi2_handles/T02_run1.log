@@ -1,0 +1,7 @@
+# T02: two clients share one copy of the weights
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sat Dec 12 12:42:10 UTC 2026
+
+[hold 21049360] yolo 16 MiB checksum MATCH
+[hold 21049365] yolo 16 MiB checksum MATCH
+free before=1777 MB, with two 16 MiB mappings=1775 MB, delta=2 MB

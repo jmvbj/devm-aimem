@@ -1,0 +1,10 @@
+### baseline: empty pool, safety 60f
+[safety 826806295] tier=1 granted 2 MiB in 1.2 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 826818583] tier=1 granted 8 MiB in 3.0 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 826830871] tier=1 granted 16 MiB in 10.1 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 826843159] tier=1 granted 32 MiB in 54.7 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 826855447] tier=1 granted 48 MiB in 108.8 ms (held by driver 0 ms, reclaimed 0 blocks)
+### baseline: empty pool, background 10r (llm 1 sec, init only)
+[safety 826867735] tier=0 granted 16 MiB in 9.8 ms (held by driver 0 ms, reclaimed 0 blocks)
+### raw shm_ctl cost of 2MB blocks (root)
+[RESULT] res=none val=0 kind=shm got_mb=48 stop_errno=0(reached max_mb)

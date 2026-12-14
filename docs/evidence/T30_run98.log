@@ -1,0 +1,233 @@
+# T30: PCI BAR 日志损坏保护
+模式: pcibar  配置: /data/aimem_slots_pcibar.conf  驱动: /data/devm-aimem
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 12:30:48 UTC 2026
+
+
+## 场景 b（pcibar）
+S1 pid=70553614: [t28 70553614 tag=51] tier=1 arena 8 MiB base=224090a000
+JPOKE before valid_entries_A=1 bytes_bg=0 bytes_safety=8388608
+JPOKE mode=b target=entry slot=0 copies=A+B kind=0 tier=1 pid=70553614 bytes=8388608
+[devm-aimem] arena backend: PCI 1af4:1110 BAR2 @0xf0000000, 64 blocks of 2048 KiB (zeroed on release)
+[devm-aimem] journal: decoded 0 entries, 1 corrupt, legacy=0/0 unattributed=0/8388608
+[devm-aimem] pci-bar: 0 blocks quarantined for surviving old holders, 0 zeroed and free, 64 unconfirmed blocks quarantined (journal untrusted, allocation paused)
+--- 第 2 代启动后
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (64/64 blocks in use)
+pool    total=128 MiB  safety_used=16  background_used=0  free=104 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=8388608 holders=0 cleared=0 killed=0 bar_alloc_paused=1 bar_refused=1 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=8388608
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+S1 存活=1  触发条件成立=1（unattributed=8388608 lost_unacked=0）
+bar_alloc_paused=1  ACTIVE 审计增量=1  'workspace deferred' 审计行数=1  level=normal
+--- 新分配 N1（安全层 8 MiB）输出
+[t28 70873109 tag=4e] arena FAILED: Resource temporarily unavailable
+连续 6 次申请：bar_refused 增量=6（应 >= 6）  审计增量=1（应 = 1，10 秒限频）
+再静默 11 秒后一次申请：审计增量=1（应 = 1）
+S1 仍存活=1  CORRUPT 行数=0
+aimemctl: recovery clear-unattributed: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery clear-unattributed rc=1
+aimemctl: recovery ack: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery ack rc=1
+EACCES 之后 bar_alloc_paused=1，申请 rc=1（1=仍被拒绝）
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=8388608
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+root ack 之后 bar_alloc_paused=1（应仍为 1），申请 rc=1（应为 1）
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+--- root 完成 ack + clear-unattributed 之后
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/64 blocks in use)
+pool    total=128 MiB  safety_used=16  background_used=0  free=112 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 bar_alloc_paused=0 bar_refused=11 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+--- 解除后新分配 N4 输出
+[t28 71475214 tag=4e] tier=1 arena 8 MiB base=523c833000
+[t28 71475214 tag=4e] block 0 vaddr=523c833000 phys=0xf1000000 dev=1 ino=18014395188177344299 mapinfo_offset=0x0
+[t28 71475214 tag=4e] block 1 vaddr=523ca33000 phys=0xf1200000 dev=1 ino=18014395188177344427 mapinfo_offset=0x0
+[t28 71475214 tag=4e] block 2 vaddr=523cc33000 phys=0xf1400000 dev=1 ino=18014395188177344043 mapinfo_offset=0x0
+[t28 71475214 tag=4e] block 3 vaddr=523ce33000 phys=0xf1600000 dev=1 ino=18014395188177342731 mapinfo_offset=0x0
+[t28 71475214 tag=4e] FINAL integrity=OK transitions=0
+占用块数 解除前=64 解除后（N4 之前）=8  解除后 bar_alloc_paused=0  CLEARED 审计增量=1  申请 rc=0（应为 0）  level 解除前=n/a 解除后=normal
+判定 pcibar/b: PASS alive=1/1 trig=1 paused0=1 active=1 deferred=1 refused=1/eagain=1 d_ref=6 d_audit=1/1 s1_corrupt=0 deny=1 paused1=1 paused2=1 paused3=0 cleared=1 used=64->8 after_rc=0 level=n/a->normal
+
+## 场景 c（pcibar）
+S1 pid=71622671: [t28 71622671 tag=51] tier=1 arena 8 MiB base=1765f68000
+JPOKE before valid_entries_A=1 bytes_bg=0 bytes_safety=8388608
+JPOKE mode=c headers=both bytes=0
+[devm-aimem] journal: both headers corrupt, reinitialised, lost_count=1
+[devm-aimem] arena backend: PCI 1af4:1110 BAR2 @0xf0000000, 64 blocks of 2048 KiB (zeroed on release)
+[devm-aimem] pci-bar: 0 blocks quarantined for surviving old holders, 0 zeroed and free, 64 unconfirmed blocks quarantined (journal untrusted, allocation paused)
+--- 第 2 代启动后
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (64/64 blocks in use)
+pool    total=128 MiB  safety_used=16  background_used=0  free=112 MiB
+level   critical  (elevated < 25% free, critical < 10% free or a request held)  changes=1 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 bar_alloc_paused=1 bar_refused=1 journal_lost=1(unacked)
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=1
+S1 存活=1  触发条件成立=1（unattributed=0 lost_unacked=1）
+bar_alloc_paused=1  ACTIVE 审计增量=1  'workspace deferred' 审计行数=1  level=critical
+--- 新分配 N1（安全层 8 MiB）输出
+[t28 71938069 tag=4e] arena FAILED: Resource temporarily unavailable
+连续 6 次申请：bar_refused 增量=6（应 >= 6）  审计增量=1（应 = 1，10 秒限频）
+再静默 11 秒后一次申请：审计增量=1（应 = 1）
+S1 仍存活=1  CORRUPT 行数=0
+aimemctl: recovery clear-unattributed: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery clear-unattributed rc=1
+aimemctl: recovery ack: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery ack rc=1
+EACCES 之后 bar_alloc_paused=1，申请 rc=1（1=仍被拒绝）
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=1
+root clear-unattributed 之后 bar_alloc_paused=1（应仍为 1），申请 rc=1（应为 1）
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=0
+--- root 完成 clear-unattributed + ack 之后
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/64 blocks in use)
+pool    total=128 MiB  safety_used=16  background_used=0  free=112 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=2 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 bar_alloc_paused=0 bar_refused=11 journal_lost=1
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=0
+--- 解除后新分配 N4 输出
+[t28 72560655 tag=4e] tier=1 arena 8 MiB base=505d7a7000
+[t28 72560655 tag=4e] block 0 vaddr=505d7a7000 phys=0xf1000000 dev=1 ino=18014395188177344299 mapinfo_offset=0x0
+[t28 72560655 tag=4e] block 1 vaddr=505d9a7000 phys=0xf1200000 dev=1 ino=18014395188177344427 mapinfo_offset=0x0
+[t28 72560655 tag=4e] block 2 vaddr=505dba7000 phys=0xf1400000 dev=1 ino=18014395188177344091 mapinfo_offset=0x0
+[t28 72560655 tag=4e] block 3 vaddr=505dda7000 phys=0xf1600000 dev=1 ino=18014395188177342779 mapinfo_offset=0x0
+[t28 72560655 tag=4e] FINAL integrity=OK transitions=0
+占用块数 解除前=64 解除后（N4 之前）=8  解除后 bar_alloc_paused=0  CLEARED 审计增量=1  申请 rc=0（应为 0）  level 解除前=critical 解除后=normal
+判定 pcibar/c: PASS alive=1/1 trig=1 paused0=1 active=1 deferred=1 refused=1/eagain=1 d_ref=6 d_audit=1/1 s1_corrupt=0 deny=1 paused1=1 paused2=1 paused3=0 cleared=1 used=64->8 after_rc=0 level=critical->normal
+
+## 场景 old（pcibar）
+S1 pid=72708111: [t28 72708111 tag=51] tier=1 arena 8 MiB base=485062e000
+旧格式文件: 221328 字节
+[devm-aimem] journal: size 221328 != 224400 (format changed), reinitialised, lost_count=1
+[devm-aimem] arena backend: PCI 1af4:1110 BAR2 @0xf0000000, 64 blocks of 2048 KiB (zeroed on release)
+[devm-aimem] pci-bar: 0 blocks quarantined for surviving old holders, 0 zeroed and free, 64 unconfirmed blocks quarantined (journal untrusted, allocation paused)
+--- 第 2 代启动后
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (64/64 blocks in use)
+pool    total=128 MiB  safety_used=16  background_used=0  free=112 MiB
+level   critical  (elevated < 25% free, critical < 10% free or a request held)  changes=1 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 bar_alloc_paused=1 bar_refused=1 journal_lost=1(unacked)
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=1
+S1 存活=1  触发条件成立=1（unattributed=0 lost_unacked=1）
+bar_alloc_paused=1  ACTIVE 审计增量=1  'workspace deferred' 审计行数=1  level=critical
+--- 新分配 N1（安全层 8 MiB）输出
+[t28 73039893 tag=4e] arena FAILED: Resource temporarily unavailable
+连续 6 次申请：bar_refused 增量=6（应 >= 6）  审计增量=1（应 = 1，10 秒限频）
+再静默 11 秒后一次申请：审计增量=1（应 = 1）
+S1 仍存活=1  CORRUPT 行数=0
+aimemctl: recovery clear-unattributed: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery clear-unattributed rc=1
+aimemctl: recovery ack: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery ack rc=1
+EACCES 之后 bar_alloc_paused=1，申请 rc=1（1=仍被拒绝）
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=1
+root clear-unattributed 之后 bar_alloc_paused=1（应仍为 1），申请 rc=1（应为 1）
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=0
+--- root 完成 clear-unattributed + ack 之后
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/64 blocks in use)
+pool    total=128 MiB  safety_used=16  background_used=0  free=112 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=2 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 bar_alloc_paused=0 bar_refused=11 journal_lost=1
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=0
+--- 解除后新分配 N4 输出
+[t28 73662479 tag=4e] tier=1 arena 8 MiB base=1c17f76000
+[t28 73662479 tag=4e] block 0 vaddr=1c17f76000 phys=0xf1000000 dev=1 ino=18014395188177344299 mapinfo_offset=0x0
+[t28 73662479 tag=4e] block 1 vaddr=1c18176000 phys=0xf1200000 dev=1 ino=18014395188177344427 mapinfo_offset=0x0
+[t28 73662479 tag=4e] block 2 vaddr=1c18376000 phys=0xf1400000 dev=1 ino=18014395188177344043 mapinfo_offset=0x0
+[t28 73662479 tag=4e] block 3 vaddr=1c18576000 phys=0xf1600000 dev=1 ino=18014395188177342731 mapinfo_offset=0x0
+[t28 73662479 tag=4e] FINAL integrity=OK transitions=0
+占用块数 解除前=64 解除后（N4 之前）=8  解除后 bar_alloc_paused=0  CLEARED 审计增量=1  申请 rc=0（应为 0）  level 解除前=critical 解除后=normal
+判定 pcibar/old: PASS alive=1/1 trig=1 paused0=1 active=1 deferred=1 refused=1/eagain=1 d_ref=6 d_audit=1/1 s1_corrupt=0 deny=1 paused1=1 paused2=1 paused3=0 cleared=1 used=64->8 after_rc=0 level=critical->normal
+### T30 SUMMARY mode=pcibar pass=3/3

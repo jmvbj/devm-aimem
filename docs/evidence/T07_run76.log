@@ -1,0 +1,8 @@
+# T07: background quota
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 09:53:55 UTC 2026
+
+[safety 30646294] tier=0 granted 40 MiB in 108.6 ms (held by driver 0 ms, reclaimed 0 blocks)
+[safety 30662679] request 32 MiB FAILED: Not enough memory (0.2 ms)
+pool    total=96 MiB  safety_used=16  background_used=40  free=40 MiB
+events  notified=0 yielded_blocks=0 forced_blocks=0 ocb_reclaims=0 oom=1 denied=0 held=0

@@ -1,0 +1,4 @@
+[ctl_loop through_aimem] mode=TIMER_PRECISE prio=70 policy=FIFO cycles=12000 misses(>1 period or merged)=7 overruns=0
+[ctl_loop through_aimem] mean period=1001.745 us (drift of the timer against CLOCK_MONOTONIC)
+[ctl_loop through_aimem] period jitter |T-1ms| us: p50=65 p99=388 p99.9=866 max=2433
+[ctl_loop through_aimem] histogram us: <=10:1223 <=25:1491 <=50:2174 <=100:3166 <=250:3419 <=500:479 <=1000:41 >1000:7

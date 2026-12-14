@@ -1,0 +1,8 @@
+# probe_handle_revoke
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+句柄上限压到 4，接收者 pid=148606997 存活且从不映射，每种方式 1000 轮
+A 吊销后关闭: 成功 1000/1000 轮
+B 只吊销不关闭: 成功 997/1000 轮，停止原因 Too many open files
+C 只关闭不吊销（对照）: 成功 4/1000 轮，停止原因 Resource temporarily unavailable
+RESULT PASS（判定只看 A；B、C 仅供记录）
+exit=0

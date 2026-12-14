@@ -1,0 +1,66 @@
+# T30: PCI BAR 日志损坏保护
+模式: sysmem  配置: /data/aimem_slots.conf  驱动: /data/devm-aimem
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 11:45:42 UTC 2026
+
+
+## 场景 b（sysmem）
+S1 pid=19320853: [t28 19320853 tag=51] tier=1 arena 8 MiB base=3388a86000
+JPOKE before valid_entries_A=1 bytes_bg=0 bytes_safety=8388608
+JPOKE mode=b target=entry slot=0 copies=A+B kind=0 tier=1 pid=19320853 bytes=8388608
+[devm-aimem] journal: decoded 0 entries, 1 corrupt, legacy=0/0 unattributed=0/8388608
+[devm-aimem] arena backend: system RAM
+--- 第 2 代启动后
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=system RAM
+pool    total=400 MiB  safety_used=16  background_used=0  free=376 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=8388608 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=8388608
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+S1 存活=1  触发条件成立=1（unattributed=8388608 lost_unacked=0）
+新分配 rc=0（0=成功）  状态行 bar_alloc_paused 出现次数=0  BARGUARD 审计增量=0
+[t28 19558422 tag=4e] tier=1 arena 8 MiB base=212040b000
+[t28 19558422 tag=4e] block 0 vaddr=212040b000 phys=0x7c000000 dev=1 ino=18014395188177617867 mapinfo_offset=0x0
+[t28 19558422 tag=4e] block 1 vaddr=212060b000 phys=0x7c200000 dev=1 ino=18014395188177346203 mapinfo_offset=0x0
+[t28 19558422 tag=4e] block 2 vaddr=212080b000 phys=0x7c400000 dev=1 ino=18014395188177344795 mapinfo_offset=0x0
+[t28 19558422 tag=4e] block 3 vaddr=2120a0b000 phys=0x7c600000 dev=1 ino=18014395188177344987 mapinfo_offset=0x0
+[t28 19558422 tag=4e] FINAL integrity=OK transitions=0
+判定 sysmem/b: PASS alive=1 trig=1 alloc_rc=0 bar_field=0 guard_audit_delta=0 s1_corrupt=0
+
+## 场景 c（sysmem）
+S1 pid=19755029: [t28 19755029 tag=51] tier=1 arena 8 MiB base=1cc2740000
+JPOKE before valid_entries_A=1 bytes_bg=0 bytes_safety=8388608
+JPOKE mode=c headers=both bytes=0
+[devm-aimem] journal: both headers corrupt, reinitialised, lost_count=1
+[devm-aimem] arena backend: system RAM
+--- 第 2 代启动后
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=system RAM
+pool    total=400 MiB  safety_used=16  background_used=0  free=384 MiB
+level   critical  (elevated < 25% free, critical < 10% free or a request held)  changes=1 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=1(unacked)
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=1
+S1 存活=1  触发条件成立=1（unattributed=0 lost_unacked=1）
+新分配 rc=0（0=成功）  状态行 bar_alloc_paused 出现次数=0  BARGUARD 审计增量=0
+[t28 19988502 tag=4e] tier=1 arena 8 MiB base=5e59f24000
+[t28 19988502 tag=4e] block 0 vaddr=5e59f24000 phys=0x38000000 dev=1 ino=18014395188177617867 mapinfo_offset=0x0
+[t28 19988502 tag=4e] block 1 vaddr=5e5a124000 phys=0x38200000 dev=1 ino=18014395188177346203 mapinfo_offset=0x0
+[t28 19988502 tag=4e] block 2 vaddr=5e5a324000 phys=0x38400000 dev=1 ino=18014395188177344795 mapinfo_offset=0x0
+[t28 19988502 tag=4e] block 3 vaddr=5e5a524000 phys=0x38600000 dev=1 ino=18014395188177344987 mapinfo_offset=0x0
+[t28 19988502 tag=4e] FINAL integrity=OK transitions=0
+判定 sysmem/c: PASS alive=1 trig=1 alloc_rc=0 bar_field=0 guard_audit_delta=0 s1_corrupt=0
+### T30 SUMMARY mode=sysmem pass=2/2

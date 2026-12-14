@@ -1,0 +1,35 @@
+# T25: arena 日志槽位占满（三代旧条目累计）
+配置: /data/aimem_slots_pcibar.conf
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 10:09:10 UTC 2026
+
+## 第 1 代：64 个安全层持有者
+建立成功: 56  失败: 8
+active_arenas=56
+## 第 2 代：重启后旧条目应为 64；再建 64 个安全层持有者
+[devm-aimem] journal: decoded 56 entries, 0 corrupt, legacy=0/117440512 unattributed=0/0
+pool    total=128 MiB  safety_used=16  background_used=0  free=0 MiB
+recovery legacy_safety=117440512 legacy_bg=0 unattributed=0 holders=56 cleared=0 killed=0 journal_lost=0
+建立成功: 0  失败: 64
+失败原因样本:
+     64  request 2 MiB FAILED: Not enough memory
+pool    total=128 MiB  safety_used=16  background_used=0  free=0 MiB
+recovery legacy_safety=117440512 legacy_bg=0 unattributed=0 holders=56 cleared=0 killed=0 journal_lost=0
+## 第 3 代：重启后旧条目应为 128，arena 槽位全被占用
+[devm-aimem] journal: decoded 56 entries, 0 corrupt, legacy=0/117440512 unattributed=0/0
+pool    total=128 MiB  safety_used=16  background_used=0  free=0 MiB
+recovery legacy_safety=117440512 legacy_bg=0 unattributed=0 holders=56 cleared=0 killed=0 journal_lost=0
+--- 后台层新建 arena（2 MiB）
+[stubborn 63029294] request 2 MiB FAILED: Not enough memory
+--- 安全层新建 arena（2 MiB）
+[stubborn 63041582] request 2 MiB FAILED: Not enough memory
+--- 权重槽位独立，仍可映射权重
+[hold 63053870] yolo 16 MiB checksum MATCH
+审计条数(no free arena slot): 0
+--- 结束其中一个旧持有者（kill -9）后再试
+被结束的持有者 pid=61415446
+pool    total=128 MiB  safety_used=16  background_used=0  free=2 MiB
+recovery legacy_safety=115343360 legacy_bg=0 unattributed=0 holders=55 cleared=1 killed=0 journal_lost=0
+[stubborn 63152150] tier=0 holds 2 MiB for 2 s, ignoring pressure
+释放一个槽位后新建 arena 成功: 1
+### T25 SUMMARY g1_ok=56 g2_ok=0 audit=0 reuse=1

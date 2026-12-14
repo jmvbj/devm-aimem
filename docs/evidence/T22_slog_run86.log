@@ -1,0 +1,41 @@
+Dec 13 10:42:31.009             devm_aimem.4718614                aimem      0  RECOVERY: PCI BAR blocks quarantined=0 free=48
+Dec 13 10:43:48.126             devm_aimem.7471119                aimem      0  RECOVERY: PCI BAR blocks quarantined=0 free=48
+Dec 13 10:43:55.221             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR blocks quarantined=24 free=24
+Dec 13 10:43:55.264             devm_aimem.7675919                aimem      0  RECOVERY: decision=KEEP pid=7491606 tier=safety bytes=16777216 identity=match maps=holds
+Dec 13 10:43:55.264             devm_aimem.7675919                aimem      0  RECOVERY: decision=WAIT pid=7491586 tier=background bytes=16777216 identity=match maps=holds
+Dec 13 10:43:55.264             devm_aimem.7675919                aimem      0  RECOVERY: decision=CLEAR pid=7491609 tier=background bytes=8388608 identity=absent maps=error
+Dec 13 10:43:55.265             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 24 released after old holder pid=7491609 cleared
+Dec 13 10:43:55.265             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 25 released after old holder pid=7491609 cleared
+Dec 13 10:43:55.265             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 26 released after old holder pid=7491609 cleared
+Dec 13 10:43:55.266             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 27 released after old holder pid=7491609 cleared
+Dec 13 10:43:55.266             devm_aimem.7675919                aimem      0  RECOVERY: decision=WAIT pid=7491607 tier=background bytes=8388608 identity=match maps=holds
+Dec 13 10:43:56.265             devm_aimem.7675919                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:43:56.265             devm_aimem.7675919                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=7491586 tier=background identity=match maps=holds
+Dec 13 10:43:56.265             devm_aimem.7675919                aimem      0  RECOVERY: decision=WAIT pid=7491607 tier=background bytes=8388608 identity=match maps=free
+Dec 13 10:43:57.267             devm_aimem.7675919                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:43:57.279             devm_aimem.7675919                aimem      0  RECOVERY: decision=KILL pid=7491586 tier=background bytes=16777216 identity=match maps=holds note=sigkill-confirmed-gone
+Dec 13 10:43:57.280             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 16 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.280             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 17 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.280             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 18 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.281             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 19 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.281             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 20 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.282             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 21 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.283             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 22 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.283             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 23 released after old holder pid=7491586 cleared
+Dec 13 10:43:57.284             devm_aimem.7675919                aimem      0  RECOVERY: decision=CLEAR pid=7491607 tier=background bytes=8388608 identity=match maps=free
+Dec 13 10:43:57.285             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 28 released after old holder pid=7491607 cleared
+Dec 13 10:43:57.286             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 29 released after old holder pid=7491607 cleared
+Dec 13 10:43:57.286             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 30 released after old holder pid=7491607 cleared
+Dec 13 10:43:57.287             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 31 released after old holder pid=7491607 cleared
+Dec 13 10:43:58.268             devm_aimem.7675919                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:43:59.271             devm_aimem.7675919                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:44:00.280             devm_aimem.7675919                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=7491606 tier=safety identity=match maps=holds
+Dec 13 10:44:03.292             devm_aimem.7675919                aimem      0  RECOVERY: decision=CLEAR pid=7491606 tier=safety bytes=16777216 identity=absent maps=error
+Dec 13 10:44:03.294             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 8 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.295             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 9 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.296             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 10 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.298             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 11 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.300             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 12 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.301             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 13 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.301             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 14 released after old holder pid=7491606 cleared
+Dec 13 10:44:03.302             devm_aimem.7675919                aimem      0  RECOVERY: PCI BAR block 15 released after old holder pid=7491606 cleared

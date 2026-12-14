@@ -1,0 +1,40 @@
+# 构建记录（run64）：默认版 / 加固版 / 故障注入版 / sanitizer 探测
+Sun Dec 13 16:34:13 CST 2026
+cc: targets available in /home/xie/qnx800/host/linux/x86_64/etc/qcc:
+	12.2.0,gcc_ntox86_64_gpp
+	12.2.0,gcc_ntoaarch64le_gpp
+## 默认构建 make build/x86_64/devm-aimem（touch 源文件强制重编）
+qcc -Vgcc_ntox86_64 -std=gnu11 -O2 -Wall -Wextra -Werror -Iinclude -Isrc src/devm_aimem.c src/journal.c src/recovery.c -o build/x86_64/devm-aimem -lslog2 -lcrypto -lpci
+退出码=0
+## make hardened
+qcc -Vgcc_ntox86_64 -std=gnu11 -O2 -Wall -Wextra -Werror -Iinclude -fstack-protector-strong -D_FORTIFY_SOURCE=2 -Wformat=2 -Wformat-security -Warray-bounds -Isrc src/devm_aimem.c src/journal.c src/recovery.c -o build/x86_64/devm-aimem-hardened -lslog2 -lcrypto -lpci
+退出码=0
+## make devm-aimem-fi
+qcc -Vgcc_ntox86_64 -std=gnu11 -O2 -Wall -Wextra -Werror -Iinclude -DAIMEM_FAULT_INJECT -Isrc src/devm_aimem.c src/journal.c src/recovery.c -o build/x86_64/devm-aimem-fi -lslog2 -lcrypto -lpci
+退出码=0
+## make sanitize-probe
+== -fsanitize=address: 仅编译(-c)
+编译退出码=0
+== -fsanitize=address: 链接 devm-aimem
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/file4aHh6n_qcc_364823/devm_aimem.o: in function `fill_stats':
+devm_aimem.c:(.text+0x41f): undefined reference to `__asan_report_load1'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x427): undefined reference to `__asan_report_load4'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x42c): undefined reference to `__asan_report_load8'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x434): undefined reference to `__asan_report_load4'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x439): undefined reference to `__asan_report_load1'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x441): undefined reference to `__asan_report_load4'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x446): undefined reference to `__asan_report_load1'
+链接退出码=141
+== -fsanitize=undefined: 仅编译(-c)
+编译退出码=0
+== -fsanitize=undefined: 链接 devm-aimem
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: /tmp/fileZTAhMt_qcc_364862/devm_aimem.o: in function `own_add':
+devm_aimem.c:(.text+0x239): undefined reference to `__ubsan_handle_type_mismatch_v1'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x24d): undefined reference to `__ubsan_handle_pointer_overflow'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x261): undefined reference to `__ubsan_handle_type_mismatch_v1'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x282): undefined reference to `__ubsan_handle_out_of_bounds'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x2cb): undefined reference to `__ubsan_handle_type_mismatch_v1'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x323): undefined reference to `__ubsan_handle_pointer_overflow'
+/home/xie/qnx800/host/linux/x86_64/usr/bin/x86_64-pc-nto-qnx8.0.0-ld: devm_aimem.c:(.text+0x374): undefined reference to `__ubsan_handle_out_of_bounds'
+链接退出码=141
+退出码=0

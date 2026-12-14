@@ -1,0 +1,6 @@
+[      3 ms] connected: weights 16 MiB, arena 8 MiB
+[   2107 ms] driver lost: ping=Bad file descriptor | old weights still readable+intact | old arena still read/write
+[   4510 ms] reconnected; old weights were still intact; remap 'yolo': OK, same checksum
+[   4510 ms] old arena orphaned=1
+[   4513 ms] new arena: OK
+[   8090 ms] done (driver_up=1)

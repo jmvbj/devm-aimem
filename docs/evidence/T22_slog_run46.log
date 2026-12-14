@@ -1,0 +1,14 @@
+Dec 12 17:39:29.896           devm_aimem.284729346                aimem      0  RECOVERY: decision=KEEP pid=284581904 tier=safety bytes=16777216 identity=match maps=holds
+Dec 12 17:39:29.896           devm_aimem.284729346                aimem      0  RECOVERY: decision=CLEAR pid=284581911 tier=background bytes=8388608 identity=absent maps=error
+Dec 12 17:39:29.896           devm_aimem.284729346                aimem      0  RECOVERY: decision=WAIT pid=284581903 tier=background bytes=16777216 identity=match maps=holds
+Dec 12 17:39:29.897           devm_aimem.284729346                aimem      0  RECOVERY: decision=WAIT pid=284581909 tier=background bytes=8388608 identity=match maps=holds
+Dec 12 17:39:30.898           devm_aimem.284729346                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=284581904 tier=safety identity=match maps=holds
+Dec 12 17:39:30.898           devm_aimem.284729346                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=284581903 tier=background identity=match maps=holds
+Dec 12 17:39:30.898           devm_aimem.284729346                aimem      0  RECOVERY: decision=WAIT pid=284581909 tier=background bytes=8388608 identity=match maps=free
+Dec 12 17:39:31.898           devm_aimem.284729346                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=284581904 tier=safety identity=match maps=holds
+Dec 12 17:39:31.909           devm_aimem.284729346                aimem      0  RECOVERY: decision=KILL pid=284581903 tier=background bytes=16777216 identity=match maps=holds note=sigkill-confirmed-gone
+Dec 12 17:39:31.909           devm_aimem.284729346                aimem      0  RECOVERY: decision=CLEAR pid=284581909 tier=background bytes=8388608 identity=match maps=free
+Dec 12 17:39:32.900           devm_aimem.284729346                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=284581904 tier=safety identity=match maps=holds
+Dec 12 17:39:33.902           devm_aimem.284729346                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=284581904 tier=safety identity=match maps=holds
+Dec 12 17:39:34.903           devm_aimem.284729346                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=284581904 tier=safety identity=match maps=holds
+Dec 12 17:39:37.907           devm_aimem.284729346                aimem      0  RECOVERY: decision=CLEAR pid=284581904 tier=safety bytes=16777216 identity=absent maps=error

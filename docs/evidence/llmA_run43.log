@@ -1,0 +1,15 @@
+[llm 156676111] tier=0 arena 8 MiB (max 64)
+[llm 156676111] KV cache grew to 16 MiB
+[llm 156676111] KV cache grew to 24 MiB
+[llm 156676111] KV cache grew to 32 MiB
+[llm 156676111] KV cache grew to 40 MiB
+[llm 156676111] KV cache grew to 48 MiB
+[llm 156676111] KV cache grew to 56 MiB
+[llm 156676111] KV cache grew to 64 MiB
+[llm 156676111] PRESSURE: keep 48 MiB (deadline 49 ms) -> context truncated 64 -> 48 MiB
+[llm 156676111] PRESSURE: keep 32 MiB (deadline 49 ms) -> context truncated 48 -> 32 MiB
+[llm 156676111] KV cache grew to 40 MiB
+[llm 156676111] KV cache grew to 48 MiB
+[llm 156676111] KV cache grew to 56 MiB
+[llm 156676111] KV cache grew to 64 MiB
+[llm 156676111] done: context=64 MiB pressure_events=2 faults=0 head_intact=yes

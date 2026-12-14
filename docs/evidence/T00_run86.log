@@ -1,0 +1,19 @@
+# T00: QNX 8.0 secure shared-memory primitives (probe)
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 10:42:29 UTC 2026
+
+[DIAG] parent rc=0 errno=1 handle=0x1 child=4669463
+[DIAG] mmap_handle_pid(MAP_HANDLE,pid=creator) ro=3f38d1e000 errno=0(No error)
+[DIAG] shm_open_handle ret=-1 errno=3(No such process)
+[DIAG] ro[0]=0x5a ro[4095]=0x5a
+=== QNX 8.0 Secure SHM API Probe (PID=4665366) ===
+[PASS] shm_open(SHM_ANON)
+[PASS] shm_ctl(REVOCABLE | SEAL)
+[PASS] SHMCTL_SEAL blocks layout mutation (EPERM)
+[PASS] creator mmap(MAP_SHARED)
+[PASS] shm_create_subrange_handle(O_RDONLY, NOFD, off=4096)
+[PASS] child NOFD enforcement + mmap_handle_pid subrange data match
+[PASS] shm_revoke(fd, child_pid)
+[INFO] Post-revoke child exit status: signaled=1 sig=11
+[PASS] post-revoke memory access blocked by MMU fault (SIGSEGV/SIGBUS)
+=== Probe Finished: ALL PASS (failures=0) ===

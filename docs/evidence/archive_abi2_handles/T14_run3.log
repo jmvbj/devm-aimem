@@ -1,0 +1,6 @@
+# T14: admission control
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sat Dec 12 12:45:15 UTC 2026
+
+[load] big FAILED: No space left on device
+[safety 26935315] request 18 MiB FAILED: Not enough memory (0.1 ms)

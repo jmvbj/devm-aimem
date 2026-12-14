@@ -1,0 +1,116 @@
+# T22: driver kill -9 + restart: stubborn background holder killed, safety holder kept, cooperating client untouched, exited holder cleared
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Mon Dec 14 12:50:21 UTC 2026
+
+pids: A(background stubborn)=13627407 B(safety stubborn)=13627413 C(d8_client)=13627415 E(exits early)=13627417
+--- before driver kill
+pool    total=96 MiB  safety_used=32  background_used=32  free=32 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+E exited while driver was down
+pid 13627407 alive while driver down
+pid 13627413 alive while driver down
+pid 13627415 alive while driver down
+--- driver restarted +1 s (inside Recovery_Grace)
+pool    total=96 MiB  safety_used=16  background_used=8  free=32 MiB
+recovery legacy_safety=16777216 legacy_bg=25165824 unattributed=0 holders=3 cleared=1 killed=0 journal_lost=0
+holders=3
+legacy_bytes_background=25165824
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=1
+killed=0
+journal_lost=0
+lost_unacked=0
+--- after Recovery_Grace
+pool    total=96 MiB  safety_used=16  background_used=8  free=56 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=4 killed=1 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=4
+killed=1
+journal_lost=0
+lost_unacked=0
+--- restart +9 s
+pool    total=96 MiB  safety_used=16  background_used=8  free=56 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=4 killed=1 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=4
+killed=1
+journal_lost=0
+lost_unacked=0
+alive after grace: A=0 B=1 C=1
+--- after cooperating client C exited
+pool    total=96 MiB  safety_used=16  background_used=0  free=64 MiB
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=4 killed=1 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=4
+killed=1
+journal_lost=0
+lost_unacked=0
+--- after safety holder B exited
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=5 killed=1 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=5
+killed=1
+journal_lost=0
+lost_unacked=0
+--- slog2info RECOVERY records
+Dec 14 12:48:33.028             devm_aimem.9625614                aimem      0  RECOVERY: decision=KEEP pid=9502722 tier=safety bytes=16777216 identity=match maps=holds
+Dec 14 12:48:34.030             devm_aimem.9625614                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=9502722 tier=safety identity=match maps=holds
+Dec 14 12:48:42.204             devm_aimem.9953282                aimem      0  RECOVERY: op=2 denied for uid=1001
+Dec 14 12:48:42.211             devm_aimem.9953282                aimem      0  RECOVERY: op=1 denied for uid=1001
+Dec 14 12:48:42.240             devm_aimem.9953282                aimem      0  RECOVERY: clear-unattributed by uid=0, cleared_bytes=16777216
+Dec 14 12:48:49.969            devm_aimem.10403842                aimem      0  RECOVERY: op=2 denied for uid=1001
+Dec 14 12:48:49.977            devm_aimem.10403842                aimem      0  RECOVERY: op=1 denied for uid=1001
+Dec 14 12:48:50.013            devm_aimem.10403842                aimem      0  RECOVERY: ack journal-lost by uid=0, was_unacked=1
+Dec 14 12:48:57.838            devm_aimem.10850306                aimem      0  RECOVERY: decision=WAIT pid=10813454 tier=background bytes=8388608 identity=match maps=holds
+Dec 14 12:48:58.854            devm_aimem.10850306                aimem      0  RECOVERY: decision=WAIT pid=10813454 tier=background bytes=8388608 identity=match maps=free
+Dec 14 12:48:59.863            devm_aimem.10850306                aimem      0  RECOVERY: decision=CLEAR pid=10813454 tier=background bytes=8388608 identity=match maps=free
+Dec 14 12:50:30.052            devm_aimem.13774862                aimem      0  RECOVERY: decision=KEEP pid=13627413 tier=safety bytes=16777216 identity=match maps=holds
+Dec 14 12:50:30.053            devm_aimem.13774862                aimem      0  RECOVERY: decision=WAIT pid=13627407 tier=background bytes=16777216 identity=match maps=holds
+Dec 14 12:50:30.053            devm_aimem.13774862                aimem      0  RECOVERY: decision=WAIT pid=13627415 tier=background bytes=8388608 identity=match maps=holds
+Dec 14 12:50:30.053            devm_aimem.13774862                aimem      0  RECOVERY: decision=CLEAR pid=13627417 tier=background bytes=8388608 identity=absent maps=error
+Dec 14 12:50:31.053            devm_aimem.13774862                aimem      0  RECOVERY: recheck#1 decision=KEEP pid=13627413 tier=safety identity=match maps=holds
+Dec 14 12:50:31.053            devm_aimem.13774862                aimem      0  RECOVERY: recheck#1 decision=WAIT pid=13627407 tier=background identity=match maps=holds
+Dec 14 12:50:31.053            devm_aimem.13774862                aimem      0  RECOVERY: decision=WAIT pid=13627415 tier=background bytes=8388608 identity=match maps=free
+Dec 14 12:50:32.079            devm_aimem.13774862                aimem      0  RECOVERY: recheck#2 decision=KEEP pid=13627413 tier=safety identity=match maps=holds
+Dec 14 12:50:32.090            devm_aimem.13774862                aimem      0  RECOVERY: decision=KILL pid=13627407 tier=background bytes=16777216 identity=match maps=holds note=sigkill-confirmed-gone
+Dec 14 12:50:32.090            devm_aimem.13774862                aimem      0  RECOVERY: decision=CLEAR pid=13627415 tier=background bytes=8388608 identity=match maps=free
+Dec 14 12:50:33.084            devm_aimem.13774862                aimem      0  RECOVERY: recheck#3 decision=KEEP pid=13627413 tier=safety identity=match maps=holds
+Dec 14 12:50:34.103            devm_aimem.13774862                aimem      0  RECOVERY: recheck#4 decision=KEEP pid=13627413 tier=safety identity=match maps=holds
+Dec 14 12:50:35.104            devm_aimem.13774862                aimem      0  RECOVERY: recheck#5 decision=KEEP pid=13627413 tier=safety identity=match maps=holds
+Dec 14 12:50:38.170            devm_aimem.13774862                aimem      0  RECOVERY: decision=CLEAR pid=13627413 tier=safety bytes=16777216 identity=absent maps=error
+[     12 ms] connected: weights 16 MiB, arena 8 MiB
+[   2065 ms] driver lost: ping=Bad file descriptor | old weights still readable+intact | old arena still read/write
+[   6139 ms] reconnected; old weights were still intact; remap 'yolo': OK, same checksum
+[   6139 ms] old arena orphaned=1
+[   6141 ms] new arena: OK
+B recheck records=5 interval min=1001 ms max=1026 ms
+values: restart+1s killed=0 cleared=1 legacy_bg=25165824 legacy_safety=16777216 holders=3; restart+9s legacy_safety=16777216 killed=1 legacy_bg=0; C gone background_used=0; B gone legacy_safety=0 killed=1
+sub-results: a=1 b=1 c=1 d=1 e=1

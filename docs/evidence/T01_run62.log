@@ -1,0 +1,11 @@
+# T01: weights are not reachable by name
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 08:07:53 UTC 2026
+
+total 0
+nrw-------  3 root root 221328 2026-12-13 08:07 aimem_journal
+dr-xr-xr-x  2 root root      0 2026-12-13 08:07 pci
+dr-xr-xr-x  2 root root      0 2026-12-13 08:07 slogger2
+[check] open RO FAILED errno=2(No such file or directory)
+[check] open RO FAILED errno=2(No such file or directory)
+[check] open RO FAILED errno=2(No such file or directory)

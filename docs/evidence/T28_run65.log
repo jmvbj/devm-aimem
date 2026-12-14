@@ -1,0 +1,115 @@
+# T28: PCI BAR 驱动 kill -9 重启后，新分配是否与旧持有者仍映射的块重叠
+配置: /data/aimem_slots_pcibar.conf
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sun Dec 13 08:40:48 UTC 2026
+
+## 第 1 代：启动驱动，S1（安全层 8 MiB）先建，B1（后台层 8 MiB）后建
+[devm-aimem] arena backend: PCI 1af4:1110 BAR2 @0xf0000000, 64 blocks of 2048 KiB (zeroed on release)
+--- S1 输出
+[t28 3862542 tag=51] tier=1 arena 8 MiB base=5e3acb7000
+[t28 3862542 tag=51] block 0 vaddr=5e3acb7000 phys=0xf1000000 dev=1 ino=9984806434798865296 mapinfo_offset=0x0
+[t28 3862542 tag=51] block 1 vaddr=5e3aeb7000 phys=0xf1200000 dev=1 ino=9984806434798865248 mapinfo_offset=0x0
+[t28 3862542 tag=51] block 2 vaddr=5e3b0b7000 phys=0xf1400000 dev=1 ino=9984806434798864896 mapinfo_offset=0x0
+[t28 3862542 tag=51] block 3 vaddr=5e3b2b7000 phys=0xf1600000 dev=1 ino=9984806434798865696 mapinfo_offset=0x0
+--- B1 输出
+[t28 3883023 tag=42] tier=0 arena 8 MiB base=598db3e000
+[t28 3883023 tag=42] block 0 vaddr=598db3e000 phys=0xf1800000 dev=1 ino=9984806434798865600 mapinfo_offset=0x0
+[t28 3883023 tag=42] block 1 vaddr=598dd3e000 phys=0xf1a00000 dev=1 ino=9984806434798866400 mapinfo_offset=0x0
+[t28 3883023 tag=42] block 2 vaddr=598df3e000 phys=0xf1c00000 dev=1 ino=9984806434798866048 mapinfo_offset=0x0
+[t28 3883023 tag=42] block 3 vaddr=598e13e000 phys=0xf1e00000 dev=1 ino=9984806434798862752 mapinfo_offset=0x0
+--- 驱动状态（kill -9 之前）
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (16/64 blocks in use)
+pool    total=128 MiB  safety_used=24  background_used=8  free=96 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+--- 日志条目（kill -9 之前，旧持有者记录的 dev:ino）
+JDUMP slot=0 kind=0 pid=3862542 tier=1 nobj=4 objs=1:9984806434798865296,1:9984806434798865248,1:9984806434798864896,1:9984806434798865696
+JDUMP slot=1 kind=0 pid=3883023 tier=0 nobj=4 objs=1:9984806434798865600,1:9984806434798866400,1:9984806434798866048,1:9984806434798862752
+JDUMP entries=2
+
+## kill -9 驱动之后：持有者是否仍在运行
+     pid tid name                         prio STATE          Blocked                     
+ 3862542   1 ./t28_holder                  60f NANOSLEEP                                  
+ 3883023   1 ./t28_holder                  10r NANOSLEEP                                  
+## 第 2 代：重启驱动（pcibar_init 重新建块并清零，dev_used 归零）
+[devm-aimem] arena backend: PCI 1af4:1110 BAR2 @0xf0000000, 64 blocks of 2048 KiB (zeroed on release)
+[devm-aimem] journal: decoded 2 entries, 0 corrupt, legacy=8388608/8388608 unattributed=0/0
+--- 驱动状态（重启后立即）
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/64 blocks in use)
+pool    total=128 MiB  safety_used=16  background_used=0  free=104 MiB
+recovery legacy_safety=8388608 legacy_bg=0 unattributed=0 holders=1 cleared=1 killed=1 journal_lost=0
+--- 日志条目（重启后立即）
+JDUMP slot=0 kind=0 pid=3862542 tier=1 nobj=4 objs=1:9984806434798865296,1:9984806434798865248,1:9984806434798864896,1:9984806434798865696
+JDUMP entries=1
+--- 等待宽限期后（B1 应被结束，S1 保留）
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (8/64 blocks in use)
+pool    total=128 MiB  safety_used=16  background_used=0  free=104 MiB
+recovery legacy_safety=8388608 legacy_bg=0 unattributed=0 holders=1 cleared=1 killed=1 journal_lost=0
+--- 持有者进程
+     pid tid name                         prio STATE          Blocked                     
+ 3862542   1 ./t28_holder                  60f NANOSLEEP                                  
+
+## 新分配：N1（安全层 8 MiB）、N2（后台层 8 MiB）
+--- N1 输出
+[t28 4071439 tag=4e] tier=1 arena 8 MiB base=56f03bb000
+[t28 4071439 tag=4e] block 0 vaddr=56f03bb000 phys=0xf1000000 dev=1 ino=9984806434798864528 mapinfo_offset=0x0
+[t28 4071439 tag=4e] block 1 vaddr=56f05bb000 phys=0xf1200000 dev=1 ino=9984806434798862624 mapinfo_offset=0x0
+[t28 4071439 tag=4e] block 2 vaddr=56f07bb000 phys=0xf1400000 dev=1 ino=9984806434798862496 mapinfo_offset=0x0
+[t28 4071439 tag=4e] block 3 vaddr=56f09bb000 phys=0xf1600000 dev=1 ino=9984806434798862368 mapinfo_offset=0x0
+--- N2 输出
+[t28 4087827 tag=4f] tier=0 arena 8 MiB base=53557f2000
+[t28 4087827 tag=4f] block 0 vaddr=53557f2000 phys=0xf1800000 dev=1 ino=9984806434798863264 mapinfo_offset=0x0
+[t28 4087827 tag=4f] block 1 vaddr=53559f2000 phys=0xf1a00000 dev=1 ino=9984806434798863136 mapinfo_offset=0x0
+[t28 4087827 tag=4f] block 2 vaddr=5355bf2000 phys=0xf1c00000 dev=1 ino=9984806434798863008 mapinfo_offset=0x0
+[t28 4087827 tag=4f] block 3 vaddr=5355df2000 phys=0xf1e00000 dev=1 ino=9984806434798862880 mapinfo_offset=0x0
+--- 驱动状态（新分配之后）
+devm-aimem  abi=0x00030100  block=2048 KiB  arena backend=PCI 1af4:1110 BAR2 @0xf0000000 (16/64 blocks in use)
+pool    total=128 MiB  safety_used=24  background_used=8  free=88 MiB
+recovery legacy_safety=8388608 legacy_bg=0 unattributed=0 holders=1 cleared=1 killed=1 journal_lost=0
+--- 日志条目（新分配之后）
+JDUMP slot=0 kind=0 pid=3862542 tier=1 nobj=4 objs=1:9984806434798865296,1:9984806434798865248,1:9984806434798864896,1:9984806434798865696
+JDUMP slot=1 kind=0 pid=4071439 tier=1 nobj=4 objs=1:9984806434798864528,1:9984806434798862624,1:9984806434798862496,1:9984806434798862368
+JDUMP slot=2 kind=0 pid=4087827 tier=0 nobj=4 objs=1:9984806434798863264,1:9984806434798863136,1:9984806434798863008,1:9984806434798862880
+JDUMP entries=3
+
+## S1 / B1 在整个过程中的完整输出（观察完整性变化）
+--- S1
+[t28 3862542 tag=51] tier=1 arena 8 MiB base=5e3acb7000
+[t28 3862542 tag=51] block 0 vaddr=5e3acb7000 phys=0xf1000000 dev=1 ino=9984806434798865296 mapinfo_offset=0x0
+[t28 3862542 tag=51] block 1 vaddr=5e3aeb7000 phys=0xf1200000 dev=1 ino=9984806434798865248 mapinfo_offset=0x0
+[t28 3862542 tag=51] block 2 vaddr=5e3b0b7000 phys=0xf1400000 dev=1 ino=9984806434798864896 mapinfo_offset=0x0
+[t28 3862542 tag=51] block 3 vaddr=5e3b2b7000 phys=0xf1600000 dev=1 ino=9984806434798865696 mapinfo_offset=0x0
+[t28 3862542 tag=51] t=8s CORRUPT bad_words=4096 first_off=0x0 got=0x0000000000000000 expected=0x5100000000000000 (内容来源 tag=00)
+[t28 3862542 tag=51] t=14s 损坏区域的内容来源变化: first_off=0x0 got=0x4e00000000000000 (内容来源 tag=4e)
+[t28 3862542 tag=51] t=26s 损坏区域的内容来源变化: first_off=0x0 got=0x0000000000000000 (内容来源 tag=00)
+--- B1
+[t28 3883023 tag=42] tier=0 arena 8 MiB base=598db3e000
+[t28 3883023 tag=42] block 0 vaddr=598db3e000 phys=0xf1800000 dev=1 ino=9984806434798865600 mapinfo_offset=0x0
+[t28 3883023 tag=42] block 1 vaddr=598dd3e000 phys=0xf1a00000 dev=1 ino=9984806434798866400 mapinfo_offset=0x0
+[t28 3883023 tag=42] block 2 vaddr=598df3e000 phys=0xf1c00000 dev=1 ino=9984806434798866048 mapinfo_offset=0x0
+[t28 3883023 tag=42] block 3 vaddr=598e13e000 phys=0xf1e00000 dev=1 ino=9984806434798862752 mapinfo_offset=0x0
+[t28 3883023 tag=42] t=5s CORRUPT bad_words=4096 first_off=0x0 got=0x0000000000000000 expected=0x4200000000000000 (内容来源 tag=00)
+--- N1
+[t28 4071439 tag=4e] tier=1 arena 8 MiB base=56f03bb000
+[t28 4071439 tag=4e] block 0 vaddr=56f03bb000 phys=0xf1000000 dev=1 ino=9984806434798864528 mapinfo_offset=0x0
+[t28 4071439 tag=4e] block 1 vaddr=56f05bb000 phys=0xf1200000 dev=1 ino=9984806434798862624 mapinfo_offset=0x0
+[t28 4071439 tag=4e] block 2 vaddr=56f07bb000 phys=0xf1400000 dev=1 ino=9984806434798862496 mapinfo_offset=0x0
+[t28 4071439 tag=4e] block 3 vaddr=56f09bb000 phys=0xf1600000 dev=1 ino=9984806434798862368 mapinfo_offset=0x0
+[t28 4071439 tag=4e] FINAL integrity=OK transitions=0
+--- N2
+[t28 4087827 tag=4f] tier=0 arena 8 MiB base=53557f2000
+[t28 4087827 tag=4f] block 0 vaddr=53557f2000 phys=0xf1800000 dev=1 ino=9984806434798863264 mapinfo_offset=0x0
+[t28 4087827 tag=4f] block 1 vaddr=53559f2000 phys=0xf1a00000 dev=1 ino=9984806434798863136 mapinfo_offset=0x0
+[t28 4087827 tag=4f] block 2 vaddr=5355bf2000 phys=0xf1c00000 dev=1 ino=9984806434798863008 mapinfo_offset=0x0
+[t28 4087827 tag=4f] block 3 vaddr=5355df2000 phys=0xf1e00000 dev=1 ino=9984806434798862880 mapinfo_offset=0x0
+
+## 对照
+S1 物理块: 0xf1000000 0xf1200000 0xf1400000 0xf1600000 
+B1 物理块: 0xf1800000 0xf1a00000 0xf1c00000 0xf1e00000 
+N1 物理块: 0xf1000000 0xf1200000 0xf1400000 0xf1600000 
+N2 物理块: 0xf1800000 0xf1a00000 0xf1c00000 0xf1e00000 
+S1 dev:ino: 1:9984806434798864896 1:9984806434798865248 1:9984806434798865296 1:9984806434798865696 
+N1+N2 dev:ino: 1:9984806434798862368 1:9984806434798862496 1:9984806434798862624 1:9984806434798862880 1:9984806434798863008 1:9984806434798863136 1:9984806434798863264 1:9984806434798864528 
+重叠：S1 与新块物理重叠=4 块；B1 与新块物理重叠=4 块（B1 若已被结束则仅反映分配历史）；S1 与新块 dev:ino 相同=0；N1 与 N2 物理重叠=0 块
+S1（旧安全层持有者，进程仍存活）的完整性事件: CORRUPT 行数=1；观察到内容来源变为 N1 的 tag=4e 的行数=1（>0 表示 S1 的区域被 N1 写入的数据覆盖）
+说明：S1 变为全零发生在第 2 代驱动启动时（pcibar_init 对全部 BAR 块 memset 清零）
+### T28 SUMMARY ov_s1_phys=4 ov_b1_phys=4 ov_s1_devino=0 ov_n1_n2=0 s1_corrupt_lines=1 s1_saw_n1_data=1

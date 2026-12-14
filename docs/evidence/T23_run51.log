@@ -1,0 +1,151 @@
+# T23: corrupted journal + restart: copy-A damage harmless, double-copy damage -> unattributed, both headers -> journal_lost + critical until ack; non-loader gets EACCES
+QNX qnx8 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Sat Dec 12 17:53:58 UTC 2026
+
+=== mode a: holder pid=299290639 journal_lost before=0
+--- mode a before driver kill
+pool    total=96 MiB  safety_used=32  background_used=0  free=64 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+JPOKE before valid_entries_A=1 bytes_bg=0 bytes_safety=16777216
+JPOKE mode=a target=entry slot=0 copies=A kind=0 tier=1 pid=299290639 bytes=16777216
+--- mode a after restart
+pool    total=96 MiB  safety_used=16  background_used=0  free=64 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=16777216 legacy_bg=0 unattributed=0 holders=1 cleared=0 killed=0 journal_lost=0
+holders=1
+legacy_bytes_background=0
+legacy_bytes_safety=16777216
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+mode a: poked_bytes=16777216 legacy_safety=16777216 legacy_bg=0 unattributed=0 journal_lost=0 holder_alive=1 -> a=1
+=== mode b: holder pid=299618319 journal_lost before=0
+--- mode b before driver kill
+pool    total=96 MiB  safety_used=32  background_used=0  free=64 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+JPOKE before valid_entries_A=1 bytes_bg=0 bytes_safety=16777216
+JPOKE mode=b target=entry slot=0 copies=A+B kind=0 tier=1 pid=299618319 bytes=16777216
+--- mode b after restart
+pool    total=96 MiB  safety_used=16  background_used=0  free=64 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=16777216 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=16777216
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+mode b: poked_bytes=16777216 unattributed=16777216 legacy_safety=0 journal_lost=0 -> b=1
+--- mode b uid 1001 attempts
+aimemctl: recovery ack: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery ack rc=1
+aimemctl: recovery clear-unattributed: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery clear-unattributed rc=1
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+--- mode b after root clear-unattributed
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+mode b perms: uid1001 denied+unchanged=1 root clear -> unattributed=0 (1)
+=== mode c: holder pid=300040207 journal_lost before=0
+--- mode c before driver kill
+pool    total=96 MiB  safety_used=32  background_used=0  free=64 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=0
+lost_unacked=0
+JPOKE before valid_entries_A=1 bytes_bg=0 bytes_safety=16777216
+JPOKE mode=c headers=both bytes=0
+--- mode c after restart
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=0 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=1(unacked)
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=1
+mode c: journal_lost=1 (before 0) level=critical unacked=1 legacy_safety=0 unattributed=0 -> c=1
+--- mode c uid 1001 attempts
+aimemctl: recovery ack: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery ack rc=1
+aimemctl: recovery clear-unattributed: 权限不足 (EACCES)，该操作仅 loader uid 可执行
+uid1001 recovery clear-unattributed rc=1
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=0
+--- mode c after root ack
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+level   normal  (elevated < 25% free, critical < 10% free or a request held)  changes=2 subscribers=0
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=1
+holders=0
+legacy_bytes_background=0
+legacy_bytes_safety=0
+unattributed_background=0
+unattributed_safety=0
+cleared=0
+killed=0
+journal_lost=1
+lost_unacked=0
+mode c perms: uid1001 denied+unchanged=1; after root ack level=normal unacked=0 journal_lost=1 (1)
+sub-results: a=1 b=1 c=1 d(denied)=1/1 d(root clear)=1 c(ack recovers)=1

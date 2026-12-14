@@ -1,0 +1,18 @@
+# T26 补充：冷重启（stop + start）之后
+Sun Dec 13 15:15:47 CST 2026
+CPU:X86_64 Release:8.0.0  FreeMem:1863MB/2047MB BootTime:Dec 13 07:15:17 UTC 2026
+--- /dev/shmem
+total 0
+dr-xr-xr-x  2 root root 0 2026-12-13 07:15 pci
+dr-xr-xr-x  2 root root 0 2026-12-13 07:15 slogger2
+ls: /dev/shmem/aimem_journal: No such file or directory
+--- /data 标记文件（重启前写入）
+Sun Dec 13 07:12:23 UTC 2026
+--- 旧持有者进程
+     pid tid name                         prio STATE          Blocked                     
+[devm-aimem] journal: created new
+pool    total=96 MiB  safety_used=16  background_used=0  free=80 MiB
+recovery legacy_safety=0 legacy_bg=0 unattributed=0 holders=0 cleared=0 killed=0 journal_lost=0
+Dec 13 07:15:46.736              devm_aimem.520211                aimem*     0  JOURNAL: created new
+nrw-------  3 root root 221328 2026-12-13 07:15 /dev/shmem/aimem_journal
+### T26 COLD END
