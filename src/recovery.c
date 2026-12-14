@@ -1,10 +1,10 @@
 /*
- * recovery.c - 重启恢复的纯决策逻辑实现（无 QNX API、无 I/O）。
+ * recovery.c - pure decision logic for restart recovery (no QNX API, no I/O).
  */
 #include <stddef.h>
 #include "recovery.h"
 
-/* 后台层数值，与 aimem_proto.h 的 AIMEM_TIER_BACKGROUND 一致；本文件不引入该头文件以保持可移植 */
+/* Background-tier value, matching AIMEM_TIER_BACKGROUND in aimem_proto.h; this file does not include that header, to stay portable */
 #define RC_TIER_BACKGROUND 0U
 
 static int obj_in(const jnl_obj_t *set, uint32_t n, const jnl_obj_t *x)
@@ -35,21 +35,21 @@ rd_t recovery_decide(const jnl_entry_t *e, const rf_facts_t *facts,
     if (e == NULL || facts == NULL)
         return RD_KEEP;
 
-    /* 进程不存在：清除，不发信号 */
+    /* process gone: clear, send no signal */
     if (facts->exist == RF_ABSENT)
         return RD_CLEAR;
-    /* 启动时间不一致（pid 被复用）：清除，不发信号 */
+    /* start time mismatch (pid reused): clear, send no signal */
     if (facts->start_time != e->start_time)
         return RD_CLEAR;
 
-    /* 非后台层一律按安全层处理：只记账，绝不结束 */
+    /* any non-background tier is treated as safety: account only, never terminate */
     if (e->tier != RC_TIER_BACKGROUND)
         return (facts->maps == RM_FREE) ? RD_CLEAR : RD_KEEP;
 
-    /* 后台层：宽限期内等待 */
+    /* background tier: wait during the grace period */
     if (now_ms < grace_end_ms)
         return RD_WAIT;
-    /* 宽限期后：不再映射则清除，仍映射或读取失败则结束 */
+    /* after the grace period: clear if no longer mapped, terminate if still mapped or the read failed */
     if (facts->maps == RM_FREE)
         return RD_CLEAR;
     return RD_KILL;
@@ -61,29 +61,29 @@ rf_map_t recovery_holds(const jnl_obj_t *obj, uint32_t nobj,
 {
     uint32_t i;
 
-    /* 读取失败视为仍持有（稳妥优先） */
+    /* a read failure is treated as still holding (conservative) */
     if (read_failed)
         return RM_ERROR;
     if (obj == NULL || mapped == NULL)
         return RM_FREE;
 
     for (i = 0; i < nmapped; i++) {
-        /* 属于新驱动自己的对象（ino 被重用）不算旧对象 */
+        /* an object belonging to the new driver itself (reused ino) does not count as an old object */
         if (obj_in(obj, nobj, &mapped[i]) && !obj_in(own, nown, &mapped[i]))
             return RM_HOLDS;
     }
     return RM_FREE;
 }
 
-/* ------------------------------------------------------------- 账目与准入 */
+/* ------------------------------------------------------------- accounting and admission */
 
-/* 饱和加法，避免溢出回绕后误判为有空余 */
+/* saturating addition, so overflow wrap-around is never misread as free space */
 static uint64_t rc_sat_add(uint64_t a, uint64_t b)
 {
     return (a > UINT64_MAX - b) ? UINT64_MAX : a + b;
 }
 
-/* 全部已占用量：当前代两层 + 旧条目两层 + 来源不明两层 */
+/* total used: both tiers of the current generation + both tiers of old entries + both tiers of unattributed */
 static uint64_t rc_used_total(const rc_acct_t *a)
 {
     uint64_t u = rc_sat_add(a->used_safety, a->used_bg);
@@ -107,14 +107,14 @@ ra_t recovery_admit(const rc_acct_t *a, uint32_t tier, uint64_t bytes)
     uint64_t freeb = recovery_free_bytes(a);
 
     if (tier == RC_TIER_BACKGROUND) {
-        /* 后台层上限 = 池容量 - 安全层预留；已占用按层级计入旧占用 */
+        /* background-tier cap = pool capacity - safety reservation; used includes old usage, by tier */
         uint64_t bg_cap = a->pool_bytes > a->safety_reserved ? a->pool_bytes - a->safety_reserved : 0;
         uint64_t bg_used = rc_sat_add(rc_sat_add(a->used_bg, a->legacy[0]), a->unattr[0]);
         if (rc_sat_add(bg_used, bytes) > bg_cap) return RA_NOMEM;
         return freeb >= bytes ? RA_OK : RA_NOMEM;
     }
     if (freeb >= bytes) return RA_OK;
-    /* 安全层可占用所有不属于安全层的部分，安全层旧占用同样计入 */
+    /* safety may take everything not owned by safety; safety old usage is counted too */
     uint64_t sf_used = rc_sat_add(rc_sat_add(a->used_safety, a->legacy[1]), a->unattr[1]);
     if (rc_sat_add(sf_used, bytes) > a->pool_bytes) return RA_NOMEM;
     return RA_AGAIN;

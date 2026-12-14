@@ -75,11 +75,11 @@ $(OUT)/probe_handle_revoke: tests/probe_handle_revoke.c | $(OUT)
 $(OUT)/probe_journal: tests/probe_journal.c | $(OUT)
 	$(CC) $(CFLAGS) $< -o $@
 
-# T23：驱动停机时破坏日志的工具，复用 journal.c 的校验函数
+# T23: a tool to corrupt the journal while the driver is down, reusing journal.c's checksum functions
 $(OUT)/journal_poke: tests/journal_poke.c src/journal.c src/journal.h | $(OUT)
 	$(CC) $(CFLAGS) -Isrc tests/journal_poke.c src/journal.c -o $@
 
-# 主机侧纯逻辑库（journal/recovery），供 Hypothesis 属性测试通过 ctypes 加载
+# host-side pure-logic library (journal/recovery), loaded by the Hypothesis property tests via ctypes
 HOST_CC     ?= gcc
 HOST_CFLAGS := -std=gnu11 -Wall -Wextra -Werror -shared -fPIC -Iinclude -Isrc
 HOST_OUT    := build/host
@@ -94,8 +94,8 @@ clean:
 	rm -rf build
 
 .PHONY: all probes clean host-logic
-# 主机侧 sanitizer 构建（不改变上面的既有目标）：journal.c / recovery.c 带 ASan + UBSan，
-# 用法见 README：LD_PRELOAD=$(gcc -print-file-name=libasan.so) ASAN_OPTIONS=detect_leaks=0 \
+# host-side sanitizer build (does not change the existing targets above): journal.c / recovery.c with ASan + UBSan,
+# usage in README: LD_PRELOAD=$(gcc -print-file-name=libasan.so) ASAN_OPTIONS=detect_leaks=0 \
 #   AIMEM_LOGIC_SO=build/host-asan/libaimem_logic.so tests/pbt/.venv/bin/python -m pytest -q tests/pbt
 ASAN_OUT    := build/host-asan
 ASAN_CFLAGS := -std=gnu11 -Wall -Wextra -Werror -shared -fPIC -Iinclude -Isrc -g -O1 \
@@ -107,14 +107,14 @@ $(ASAN_OUT)/libaimem_logic.so: src/journal.c src/recovery.c src/journal.h src/re
 .PHONY: host-asan
 
 # ---------------------------------------------------------------------------------------------
-# 加固版与故障注入版（新增目标，不改变上面的既有目标与产物）
+# hardened and fault-injection builds (new targets, not changing the existing targets or artifacts above)
 #   make hardened       -> build/x86_64/devm-aimem-hardened
-#       -fstack-protector-strong -D_FORTIFY_SOURCE=2，另加 -Wformat=2 -Wformat-security -Warray-bounds
-#       （仍受 CFLAGS 中的 -Wall -Wextra -Werror 约束，零警告才算构建成功）
+#       -fstack-protector-strong -D_FORTIFY_SOURCE=2, plus -Wformat=2 -Wformat-security -Warray-bounds
+#       (still under -Wall -Wextra -Werror from CFLAGS; a build counts as successful only with zero warnings)
 #   make devm-aimem-fi  -> build/x86_64/devm-aimem-fi
-#       -DAIMEM_FAULT_INJECT：编入 src/devm_aimem.c 里 #ifdef 隔离的测试代码（AIMEM_TEST_MAPFAIL=<pid>），
-#       仅用于 tests/t27_mapfail.sh，不得部署为正式驱动
-#   make sanitize-probe -> 仅探测 qcc 对 -fsanitize=address/undefined 的支持（编译与链接分别记录），产物不保留
+#       -DAIMEM_FAULT_INJECT: compiles in the #ifdef-guarded test code in src/devm_aimem.c (AIMEM_TEST_MAPFAIL=<pid>),
+#       for tests/t27_mapfail.sh only, must not be deployed as the production driver
+#   make sanitize-probe -> only probe qcc's support for -fsanitize=address/undefined (compile and link recorded separately), artifacts not kept
 # ---------------------------------------------------------------------------------------------
 DRV_SRCS  := src/devm_aimem.c src/journal.c src/recovery.c
 DRV_DEPS  := $(DRV_SRCS) src/journal.h src/recovery.h include/aimem_proto.h
@@ -132,39 +132,39 @@ $(OUT)/devm-aimem-fi: $(DRV_DEPS) | $(OUT)
 sanitize-probe: SHELL := /bin/bash
 sanitize-probe: | $(OUT)
 	@for s in address undefined; do \
-	  echo "== -fsanitize=$$s: 仅编译(-c)"; \
-	  $(CC) $(CFLAGS) -fsanitize=$$s -Isrc -c src/journal.c -o $(OUT)/san_probe_$$s.o; echo "编译退出码=$$?"; \
-	  echo "== -fsanitize=$$s: 链接 devm-aimem（不加运行库）"; \
+	  echo "== -fsanitize=$$s: compile only (-c)"; \
+	  $(CC) $(CFLAGS) -fsanitize=$$s -Isrc -c src/journal.c -o $(OUT)/san_probe_$$s.o; echo "compile exit code=$$?"; \
+	  echo "== -fsanitize=$$s: link devm-aimem (without the runtime)"; \
 	  $(CC) $(CFLAGS) -fsanitize=$$s -Isrc $(DRV_SRCS) -o $(OUT)/san_probe_$$s $(DRV_LIBS) > $(OUT)/san_probe_$$s.log 2>&1; rc=$$?; \
-	  head -4 $(OUT)/san_probe_$$s.log; echo "...（共 $$(grep -c 'undefined reference' $(OUT)/san_probe_$$s.log) 处 undefined reference）"; \
-	  echo "链接退出码=$$rc"; \
+	  head -4 $(OUT)/san_probe_$$s.log; echo "...($$(grep -c 'undefined reference' $(OUT)/san_probe_$$s.log) undefined reference(s))"; \
+	  echo "link exit code=$$rc"; \
 	  lib=asan; [ $$s = undefined ] && lib=ubsan; \
-	  echo "== -fsanitize=$$s: 链接 devm-aimem，显式加 -l$$lib（qcc 不会自动链接运行库）"; \
+	  echo "== -fsanitize=$$s: link devm-aimem with an explicit -l$$lib (qcc does not auto-link the runtime)"; \
 	  $(CC) $(CFLAGS) -fsanitize=$$s -Isrc $(DRV_SRCS) -o $(OUT)/san_probe_$$s $(DRV_LIBS) -l$$lib > $(OUT)/san_probe_$$s.log 2>&1; rc=$$?; \
-	  head -4 $(OUT)/san_probe_$$s.log; echo "链接退出码=$$rc（0 为成功）"; \
+	  head -4 $(OUT)/san_probe_$$s.log; echo "link exit code=$$rc (0 = success)"; \
 	  rm -f $(OUT)/san_probe_$$s.o $(OUT)/san_probe_$$s $(OUT)/san_probe_$$s.log; \
 	done
 .PHONY: hardened devm-aimem-fi sanitize-probe
 
-# T28（PCI BAR 重启后块重叠检查）工具：持有者与日志只读转储；make t28
+# T28 (PCI BAR post-restart block-overlap check) tools: the holder and a read-only journal dump; make t28
 $(OUT)/t28_holder: tests/t28_holder.c $(OUT)/libaimem.a | $(OUT)
 	$(CC) $(CFLAGS) tests/t28_holder.c -o $@ -L$(OUT) -laimem
 $(OUT)/t28_jdump: tests/t28_jdump.c src/journal.c src/journal.h | $(OUT)
 	$(CC) $(CFLAGS) -Isrc tests/t28_jdump.c src/journal.c -o $@
 t28: $(OUT)/t28_holder $(OUT)/t28_jdump
 .PHONY: t28
-# 驱动本体 sanitizer 版（新增目标，不改变既有目标）：make devm-aimem-san -> build/x86_64/devm-aimem-san
-#   -fsanitize=address,undefined，qcc 不会自动链接运行库，必须显式加 -lasan -lubsan
-#   目标机运行要求：客户机内存至少 3 GiB（QNX_VM_MEM=4096 scripts/qnx_vm_start.sh），
-#   并把 libasan.so.8 / libubsan.so.1 等运行库放到 LD_LIBRARY_PATH 可见的目录（见 tests/san_run.sh）
+# driver-under-sanitizer build (new target, not changing existing targets): make devm-aimem-san -> build/x86_64/devm-aimem-san
+#   -fsanitize=address,undefined; qcc does not auto-link the runtime, so -lasan -lubsan must be added explicitly
+#   on-target requirement: at least 3 GiB of guest memory (QNX_VM_MEM=4096 scripts/qnx_vm_start.sh),
+#   and place libasan.so.8 / libubsan.so.1 etc. where LD_LIBRARY_PATH can find them (see tests/san_run.sh)
 SAN_FLAGS := -fsanitize=address,undefined -fno-omit-frame-pointer -g
 devm-aimem-san: $(OUT)/devm-aimem-san
 $(OUT)/devm-aimem-san: $(DRV_DEPS) | $(OUT)
 	$(CC) $(CFLAGS) $(SAN_FLAGS) -Isrc $(DRV_SRCS) -o $@ $(DRV_LIBS) -lasan -lubsan
 .PHONY: devm-aimem-san
-# 仅 UBSan 版（新增目标）：make devm-aimem-ubsan -> build/x86_64/devm-aimem-ubsan
-#   原因：QNX 8.0 SDK 的 ASan 运行库在资源管理器收到第一条消息时于 __asan::GetCurrentThread() 处 SIGSEGV，
-#   不含驱动代码的最小资源管理器同样复现（见 docs/evidence/san_driver_run85.log），因此驱动在目标机上只能跑 UBSan
+# UBSan-only build (new target): make devm-aimem-ubsan -> build/x86_64/devm-aimem-ubsan
+#   reason: the QNX 8.0 SDK's ASan runtime SIGSEGVs in __asan::GetCurrentThread() when a resource manager gets its first message,
+#   a minimal resource manager with no driver code reproduces it (see docs/evidence/san_driver_run85.log), so on target the driver can only run UBSan
 UBSAN_FLAGS := -fsanitize=undefined -fno-omit-frame-pointer -g
 devm-aimem-ubsan: $(OUT)/devm-aimem-ubsan
 $(OUT)/devm-aimem-ubsan: $(DRV_DEPS) | $(OUT)

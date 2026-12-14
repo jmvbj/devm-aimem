@@ -79,8 +79,8 @@ typedef struct aimem_ocb {
     rcvid_t         level_rcvid;
     struct sigevent level_ev;
     uint32_t        weights_ok;     /* bit i: this connection passed the checks for g.models[i] */
-    uint64_t        start_time;     /* 客户端进程启动时间（内核报告，ocb_calloc 中读取一次，写日志用） */
-    int32_t         wslot;          /* 本连接所属进程的权重日志槽位（同进程连接共用，带引用计数），-1 表示没有 */
+    uint64_t        start_time;     /* client process start time (kernel-reported, read once in ocb_calloc, used for the journal) */
+    int32_t         wslot;          /* the weight journal slot of this connection's process (shared per process, reference-counted); -1 means none */
 } aimem_ocb_t;
 
 typedef struct {
@@ -108,7 +108,7 @@ typedef struct {
     uint64_t ws_used;        /* part of ws_reserved currently handed to clients */
     uint32_t nready;         /* pre-created blocks waiting to be handed out */
     int      ready[AIMEM_MAX_BLOCKS];
-    jnl_obj_t ready_obj[AIMEM_MAX_BLOCKS];   /* ready[] 各块的 (dev,ino)，创建时取得，分配路径不再 fstat */
+    jnl_obj_t ready_obj[AIMEM_MAX_BLOCKS];   /* (dev,ino) of each ready[] block, taken at creation, so the allocation path does not fstat again */
 } model_t;
 
 typedef struct {
@@ -121,9 +121,9 @@ typedef struct {
     aimem_ocb_t *ocb;
     uint32_t     nblocks;
     int          fd[AIMEM_MAX_BLOCKS];
-    jnl_obj_t    obj[AIMEM_MAX_BLOCKS];  /* fd[] 各块的 (dev,ino)，写日志用 */
-    int32_t      jslot;                  /* 日志槽位，-1 表示没有（0 块时释放） */
-    uint64_t     start_time;             /* 持有者进程启动时间，创建时从 OCB 复制 */
+    jnl_obj_t    obj[AIMEM_MAX_BLOCKS];  /* (dev,ino) of each fd[] block, used for the journal */
+    int32_t      jslot;                  /* journal slot, -1 means none (freed at 0 blocks) */
+    uint64_t     start_time;             /* holder process start time, copied from the OCB at creation */
     uint32_t     target;         /* == nblocks when no reclaim is pending */
     uint64_t     deadline_ns;    /* valid when target < nblocks */
     uint64_t     created_ns;
@@ -162,7 +162,7 @@ typedef struct {
     uint32_t bg_cpu_low_prio;
     uint32_t elevated_pct;
     uint32_t critical_pct;
-    uint32_t recovery_grace_ms;   /* [recovery] grace_ms：重启后等待后台层持有者自行释放旧对象的时间，默认 2000，范围 100..60000 */
+    uint32_t recovery_grace_ms;   /* [recovery] grace_ms: how long after a restart to wait for a background-tier holder to release the old object on its own; default 2000, range 100..60000 */
     uidset_t loader_uids;
     uint32_t nmanifest;      /* models loaded at start-up, before /dev/aimem appears */
     struct {
@@ -176,7 +176,7 @@ typedef struct {
     } manifest[AIMEM_MAX_MODELS];
 } cfg_t;
 
-/* Own_Object 容量：vault 1 + arena 块 + 预建块（设计 组件 4） */
+/* Own_Object capacity: vault 1 + arena blocks + pre-built blocks (design component 4) */
 #define OWN_MAX (1u + AIMEM_MAX_ARENAS * AIMEM_MAX_BLOCKS + AIMEM_MAX_MODELS * AIMEM_MAX_BLOCKS)
 typedef struct {
     pthread_mutex_t lock;
@@ -192,19 +192,19 @@ typedef struct {
     jnl_obj_t dev_obj[AIMEM_MAX_ARENAS];
     uint8_t  *dev_ptr[AIMEM_MAX_ARENAS];
     bool      dev_used[AIMEM_MAX_ARENAS];
-    bool      dev_old[AIMEM_MAX_ARENAS];   /* 被上一代存活持有者占用而隔离的块：不清零、不分配，旧条目清除后才释放（3.7 修复） */
+    bool      dev_old[AIMEM_MAX_ARENAS];   /* blocks quarantined because a surviving previous-generation holder occupies them: not zeroed, not allocated, freed only after the old entry is cleared (3.7 fix) */
     uint64_t  bar_paddr, bar_size;
-    /* PCI BAR 日志损坏保护（均由 dev_lock 保护；系统内存与类型化内存后端不使用，恒为初值）。
-     * bar_guard 为真时拒绝新块分配（见 bar_guard_update）；dev_unk 记录日志不可信时无法确认空闲、
-     * 因而不清零也不分配的块，保护解除时才清零放回池。 */
+    /* PCI BAR journal-corruption guard (all protected by dev_lock; unused and left at init on the RAM and typed-memory backends).
+     * When bar_guard is true, new block allocation is refused (see bar_guard_update); dev_unk records blocks that cannot be
+     * confirmed free while the journal is untrusted, so they are neither zeroed nor allocated, and are zeroed back into the pool only when the guard is lifted. */
     bool      bar_guard;
     bool      dev_unk[AIMEM_MAX_ARENAS];
-    uint64_t  bar_refused;       /* 因保护被拒绝的新块分配次数 */
-    uint64_t  bar_audit_ns;      /* 上次写“拒绝”审计的时刻（0 = 尚未写过），用于限频 */
+    uint64_t  bar_refused;       /* number of new block allocations refused by the guard */
+    uint64_t  bar_audit_ns;      /* time the last "refused" audit was written (0 = none yet), for rate limiting */
     EVP_PKEY *pubkey;      /* loaded before /dev/aimem appears */
     uint64_t  n_sig_ok, n_sig_rejected;
     int       vault_fd;
-    jnl_obj_t vault_obj;   /* vault 的 (dev,ino)，权重日志条目用 */
+    jnl_obj_t vault_obj;   /* the vault's (dev,ino), used by weight journal entries */
     uint8_t  *vault_base;
     uint64_t  vault_used;
     model_t   models[AIMEM_MAX_MODELS];
@@ -225,31 +225,32 @@ typedef struct {
 
     uint64_t     n_wmap_ok, n_wmap_refused;   /* weight mmaps answered / refused by io_mmap */
     aimem_ocb_t *subs[MAX_SUBSCRIBERS];
-    /* 重启恢复：状态日志（具名共享内存映射）与旧占用账目 */
-    jnl_file_t  *jnl;             /* /aimem_journal 的映射 */
-    uint64_t     legacy[2];       /* 可读旧条目按层级字节和 */
-    uint64_t     unattr[2];       /* 来源不明旧占用，按层级 */
-    bool         lost_unacked;    /* 日志丢失尚未确认，级别固定为 critical */
-    uint32_t     jnl_lost;        /* 持久化的日志丢失计数（含本次） */
-    uint64_t     n_rec_cleared;   /* 已清除的旧条目数（old_entry_clear 递增） */
-    uint64_t     n_rec_killed;    /* 恢复中被结束的旧持有者数（由任务 5.2 递增，此处只定义与读取） */
-    uint64_t     generation;      /* 当前代：本驱动进程的启动时间 */
-    /* 日志槽位占用表（均由 g.lock 保护）。jslot_old 记录上一代可读条目所在槽位：这些槽位在恢复逻辑
-     * 清除对应旧条目之前不得复用；清除旧条目的代码必须同时把 jslot_old[slot] 置 false。 */
-    bool         jslot_used[JNL_SLOTS];   /* 被当前代占用 */
-    bool         jslot_old[JNL_SLOTS];    /* 被旧代条目占用 */
-    /* 权重槽位按进程（pid+start_time）共用：同一进程的多个连接共用一个槽位，引用计数归零时才清除。
-     * 下标 = 槽位号 - JNL_ARENA_SLOTS；refs>0 表示该槽位被当前代占用。由 g.lock 保护。 */
+    /* restart recovery: the state journal (a named shared-memory mapping) and old-usage accounts */
+    jnl_file_t  *jnl;             /* the mapping of /aimem_journal */
+    uint64_t     legacy[2];       /* readable old entries' bytes, by tier */
+    uint64_t     unattr[2];       /* unattributed old usage, by tier */
+    bool         lost_unacked;    /* journal loss not yet acknowledged, level pinned to critical */
+    uint32_t     jnl_lost;        /* persisted journal-loss count (including this time) */
+    uint64_t     n_rec_cleared;   /* number of old entries cleared (incremented by old_entry_clear) */
+    uint64_t     n_rec_killed;    /* number of old holders terminated during recovery (incremented by task 5.2; only defined and read here) */
+    uint64_t     generation;      /* current generation: this driver process's start time */
+    /* journal slot occupancy tables (all protected by g.lock). jslot_old records the slots of the previous generation's
+     * readable entries: these slots must not be reused until the recovery logic clears the matching old entry, and the code
+     * that clears an old entry must also set jslot_old[slot] to false. */
+    bool         jslot_used[JNL_SLOTS];   /* occupied by the current generation */
+    bool         jslot_old[JNL_SLOTS];    /* occupied by an old-generation entry */
+    /* weight slots are shared per process (pid+start_time): several connections of one process share one slot, cleared only when the reference count reaches 0.
+     * index = slot number - JNL_ARENA_SLOTS; refs>0 means the slot is occupied by the current generation. Protected by g.lock. */
     struct { int32_t pid; uint64_t start_time; uint32_t refs; } wproc[JNL_WEIGHT_SLOTS];
-    /* Own_Object 集合（需求 4.5）：本实例创建的全部对象的 (dev,ino)，恢复时用来排除 ino 复用造成的误判 */
-    pthread_mutex_t own_lock;     /* 叶子锁：持有期间不调用其它加锁函数 */
+    /* the Own_Object set (requirement 4.5): the (dev,ino) of every object this instance created, used during recovery to rule out false matches from ino reuse */
+    pthread_mutex_t own_lock;     /* leaf lock: no other locking function is called while it is held */
     jnl_obj_t    own[OWN_MAX];
     uint32_t     own_n;
 } state_t;
 
 static state_t g;
 static cfg_t   cfg;
-static bool    g_loading_manifest;   /* 启动期装载 manifest：保护生效时预建块允许延后（见 register_model） */
+static bool    g_loading_manifest;   /* loading the manifest at start-up: while the guard is active, pre-built blocks may be deferred (see register_model) */
 
 static resmgr_connect_funcs_t g_connect_funcs;
 static resmgr_io_funcs_t      g_io_funcs;
@@ -282,7 +283,7 @@ static bool uid_in(const uidset_t *s, uint32_t uid) {
     return false;
 }
 
-/* 取账目快照：供 recovery.c 的纯函数做准入与剩余量计算 */
+/* take an accounting snapshot for recovery.c's pure functions to compute admission and free space */
 static rc_acct_t acct_snapshot(void) {
     rc_acct_t a;
     a.pool_bytes = cfg.pool_bytes;
@@ -294,7 +295,7 @@ static rc_acct_t acct_snapshot(void) {
     return a;
 }
 
-/* 剩余 = 池容量 - (当前代占用 + 旧条目占用 + 来源不明占用) */
+/* free = pool capacity - (current-generation usage + old-entry usage + unattributed usage) */
 static uint64_t free_bytes(void) {
     rc_acct_t a = acct_snapshot();
     return recovery_free_bytes(&a);
@@ -351,7 +352,7 @@ static void cfg_defaults(void) {
     cfg.bg_cpu_low_prio = 1;
     cfg.elevated_pct = 25;
     cfg.critical_pct = 10;
-    cfg.recovery_grace_ms = 2000;   /* 需求 4.2：未配置时默认 2000 ms */
+    cfg.recovery_grace_ms = 2000;   /* requirement 4.2: default 2000 ms when unconfigured */
     cfg.loader_uids.n = 1;
 }
 
@@ -432,7 +433,7 @@ static int cfg_load(const char *path) {
         else if (sec == S_PRESSURE && num && !strcmp(k, "elevated_pct")) { cfg.elevated_pct = (uint32_t)n; ok = n <= 100; }
         else if (sec == S_PRESSURE && num && !strcmp(k, "critical_pct")) { cfg.critical_pct = (uint32_t)n; ok = n <= 100; }
         else if (sec == S_RECOVERY && !strcmp(k, "grace_ms")) {
-            /* 非数字、负数（strtoull 会回绕为极大值）、越界一律拒绝启动，并写明范围 */
+            /* a non-number, a negative (strtoull wraps to a huge value), or out of range all refuse to start, with the range stated */
             ok = num && *v != '-' && n >= 100 && n <= 60000;
             if (ok) cfg.recovery_grace_ms = (uint32_t)n;
             else fprintf(stderr, "config:%d: [recovery] grace_ms must be an integer in 100..60000\n", ln);
@@ -474,11 +475,11 @@ static int resolve_tier(const aimem_ocb_t *o, uint32_t prio, uint32_t *tier) {
 }
 
 /* --------------------------------------------------------------- blocks */
-/* ------------------------------------------------------ Own_Object 集合
- * 对象销毁后其 ino 可能被新对象重用，所以恢复逻辑需要知道哪些 (dev,ino) 是本实例自己的。
- * 登记只做一次 fstat 与内存写入；失败只写日志，不影响分配结果。 */
-/* out 非空时返回该对象的 (dev,ino)，供写日志使用。fstat 失败返回 errno（拿不到 dev/ino 就无法记账，
- * 调用者必须当作创建失败）；集合已满只写日志，不算失败。 */
+/* ------------------------------------------------------ Own_Object set
+ * After an object is destroyed its ino can be reused by a new object, so the recovery logic needs to know which (dev,ino) belong to this instance.
+ * Registration is a single fstat and a memory write; a failure only logs and does not affect the allocation result. */
+/* When out is non-NULL, returns the object's (dev,ino) for the journal. fstat failure returns errno (without dev/ino it cannot be accounted,
+ * so the caller must treat it as a creation failure); a full set only logs and is not a failure. */
 static int own_add(int fd, const char *what, jnl_obj_t *out) {
     struct stat st;
     if (fstat(fd, &st) != 0) {
@@ -504,10 +505,10 @@ static int own_add(int fd, const char *what, jnl_obj_t *out) {
     return EOK;
 }
 
-/* ------------------------------------------------------ 状态日志写入（需求 1.2、1.3、1.5、1.6、7.1）
- * 全部为内存写入（日志对象启动时已 mmap），不做文件 I/O 或消息；调用者持有 g.lock。 */
+/* ------------------------------------------------------ state journal writes (requirements 1.2, 1.3, 1.5, 1.6, 7.1)
+ * All memory writes (the journal object is mmap'd at start-up), no file I/O or messages; the caller holds g.lock. */
 
-/* 读取进程启动时间（只取内核报告的值）。成功返回 EOK，否则返回 errno（进程已退出为 ENOENT）。 */
+/* read a process's start time (the kernel-reported value only). Returns EOK on success, else errno (ENOENT if the process has exited). */
 static int proc_start_time(pid_t pid, uint64_t *t) {
     char path[64];
     snprintf(path, sizeof(path), "/proc/%d/as", (int)pid);
@@ -521,13 +522,13 @@ static int proc_start_time(pid_t pid, uint64_t *t) {
     return EOK;
 }
 
-/* PCI BAR 后端：按描述符找块序号，找不到返回 -1。dev_fd 在启动后不再变化，无需加锁。 */
+/* PCI BAR backend: find a block index by descriptor, -1 if not found. dev_fd does not change after start-up, so no lock is needed. */
 static int dev_index_of_fd(int fd) {
     for (uint32_t i = 0; i < g.dev_n; i++) if (g.dev_fd[i] == fd) return (int)i;
     return -1;
 }
 
-/* 分配一个空槽：既不被当前代占用，也不被旧代条目占用。无空槽返回 -1。 */
+/* allocate an empty slot: occupied by neither the current generation nor an old-generation entry. -1 if none free. */
 static int32_t jslot_alloc(uint32_t kind) {
     uint32_t lo = (kind == JNL_KIND_ARENA) ? 0u : JNL_ARENA_SLOTS;
     uint32_t hi = (kind == JNL_KIND_ARENA) ? JNL_ARENA_SLOTS : JNL_SLOTS;
@@ -537,7 +538,7 @@ static int32_t jslot_alloc(uint32_t kind) {
     return -1;
 }
 
-/* 清除并释放一个当前代槽位，*slot 置 -1 */
+/* clear and free a current-generation slot, setting *slot to -1 */
 static void jslot_release(int32_t *slot) {
     if (*slot < 0) return;
     if (g.jnl) jnl_clear(g.jnl, (uint32_t)*slot);
@@ -545,8 +546,8 @@ static void jslot_release(int32_t *slot) {
     *slot = -1;
 }
 
-/* 取得本进程（pid+start_time）的权重槽位：已有则引用计数加一，否则分配新槽并写日志条目。
- * 无空槽返回 -1。只做内存操作；调用者持有 g.lock。 */
+/* get this process's (pid+start_time) weight slot: if one exists, bump its reference count, otherwise allocate a new slot and write a journal entry.
+ * -1 if no slot is free. Memory operations only; the caller holds g.lock. */
 static int32_t wslot_acquire(pid_t pid, uint64_t start_time, uint32_t tier) {
     for (uint32_t i = 0; i < JNL_WEIGHT_SLOTS; i++) {
         if (g.wproc[i].refs && g.wproc[i].pid == (int32_t)pid && g.wproc[i].start_time == start_time) {
@@ -574,7 +575,7 @@ static int32_t wslot_acquire(pid_t pid, uint64_t start_time, uint32_t tier) {
     return s;
 }
 
-/* 释放一个连接对权重槽位的引用；最后一个引用释放时才清除日志条目并归还槽位 */
+/* release one connection's reference to a weight slot; the journal entry is cleared and the slot returned only when the last reference is released */
 static void wslot_release(int32_t *slot) {
     if (*slot < (int32_t)JNL_ARENA_SLOTS) { *slot = -1; return; }
     uint32_t i = (uint32_t)*slot - JNL_ARENA_SLOTS;
@@ -586,7 +587,7 @@ static void wslot_release(int32_t *slot) {
     *slot = -1;
 }
 
-/* 把 arena 的当前状态写入它的槽位；块数为 0 时清除并释放槽位 */
+/* write the arena's current state into its slot; at 0 blocks, clear and free the slot */
 static void arena_jnl_sync(arena_t *a) {
     if (!g.jnl || a->jslot < 0) return;
     if (a->nblocks == 0) { jslot_release(&a->jslot); return; }
@@ -600,7 +601,7 @@ static void arena_jnl_sync(arena_t *a) {
     e.bytes = (uint64_t)a->nblocks * cfg.block_bytes;
     e.nobj = a->nblocks;
     for (uint32_t i = 0; i < a->nblocks; i++) e.obj[i] = a->obj[i];
-    /* PCI BAR 后端：记录占用的块序号，重启后据此隔离存活持有者的块（其他后端 blockmap 为 0） */
+    /* PCI BAR backend: record the occupied block indices, used after a restart to quarantine a surviving holder's blocks (blockmap is 0 on other backends) */
     if (g.dev_n)
         for (uint32_t i = 0; i < a->nblocks; i++) {
             int bi = dev_index_of_fd(a->fd[i]);
@@ -608,7 +609,7 @@ static void arena_jnl_sync(arena_t *a) {
         }
     jnl_put(g.jnl, (uint32_t)a->jslot, &e);
 }
-/* 销毁前调用（描述符仍有效）。找不到只写日志。 */
+/* called before destruction (the descriptor is still valid). Only logs if not found. */
 static void own_remove(int fd) {
     struct stat st;
     if (fstat(fd, &st) != 0) {
@@ -619,7 +620,7 @@ static void own_remove(int fd) {
     pthread_mutex_lock(&g.own_lock);
     for (uint32_t i = 0; i < g.own_n; i++) {
         if (g.own[i].dev == (uint64_t)st.st_dev && g.own[i].ino == (uint64_t)st.st_ino) {
-            g.own[i] = g.own[--g.own_n];   /* 无序集合：用末项填补 */
+            g.own[i] = g.own[--g.own_n];   /* unordered set: fill the gap with the last element */
             found = true;
             break;
         }
@@ -630,9 +631,9 @@ static void own_remove(int fd) {
               (unsigned long long)st.st_ino);
 }
 
-/* 保护拒绝审计的最小间隔：10 秒（限频，避免客户端反复重试刷屏） */
+/* minimum interval between guard-refusal audits: 10 s (rate limit, to avoid a client's repeated retries flooding the log) */
 #define BAR_AUDIT_INTERVAL_NS (10ULL * 1000000000ULL)
-/* 记录一次因保护而拒绝的新块分配：计数每次递增，审计最多每 10 秒一条。自行加 dev_lock，调用者不得持有。 */
+/* record one new-block allocation refused by the guard: the count increments each time, an audit at most once per 10 s. Takes dev_lock itself; the caller must not hold it. */
 static void bar_guard_note_refusal(const char *path, int pid) {
     bool audit = false;
     uint64_t total;
@@ -647,11 +648,11 @@ static void bar_guard_note_refusal(const char *path, int pid) {
               path, pid, (unsigned long long)total);
 }
 /*
- * 重新计算 PCI BAR 日志损坏保护（调用者持有 g.lock，或处于单线程启动阶段）。
- * 条件 = unattr[0] + unattr[1] > 0 或 lost_unacked：此时驱动不知道旧持有者占了哪几个块，新分配可能与其重叠。
- * 条件由真变假时，把隔离的未知块（dev_unk）清零放回池：这些块要么从未被占用（释放时已清零），
- * 要么被旧持有者占用，由 root 执行清除/确认时承担责任；清零保证旧数据不会交给新客户端。
- * 非 PCI BAR 后端立即返回，不改变任何状态。
+ * recompute the PCI BAR journal-corruption guard (the caller holds g.lock, or this is the single-threaded start-up stage).
+ * condition = unattr[0] + unattr[1] > 0 or lost_unacked: the driver does not know which blocks an old holder occupies, so a new allocation may overlap them.
+ * when the condition goes from true to false, zero the quarantined unknown blocks (dev_unk) back into the pool: they were either never occupied (zeroed on release),
+ * or occupied by an old holder, with root taking responsibility when it clears/acknowledges; zeroing guarantees old data is never handed to a new client.
+ * returns immediately on non-PCI BAR backends, changing nothing.
  */
 static void bar_guard_update(void) {
     if (!g.dev_n) return;
@@ -674,7 +675,7 @@ static void bar_guard_update(void) {
         AUDIT(SLOG2_WARNING, "BARGUARD: %s (unattributed=%llu lost_unacked=%d), unknown blocks zeroed and released=%u",
               on ? "ACTIVE, new block allocation paused" : "CLEARED, new block allocation resumed",
               (unsigned long long)(g.unattr[0] + g.unattr[1]), (int)g.lost_unacked, released);
-    if (was && !on) pthread_cond_signal(&g.wake);   /* 让 reaper 补齐延后的预建块并处理排队请求 */
+    if (was && !on) pthread_cond_signal(&g.wake);   /* let the reaper refill deferred pre-built blocks and handle queued requests */
 }
 static int block_create(int *out_fd, jnl_obj_t *out_obj) {
     if (g.dev_n) {
@@ -691,7 +692,7 @@ static int block_create(int *out_fd, jnl_obj_t *out_obj) {
             break;
         }
         pthread_mutex_unlock(&g.dev_lock);
-        if (guarded) {   /* 预建块与 arena 块都经此处创建，保护在这里统一生效 */
+        if (guarded) {   /* both pre-built blocks and arena blocks are created here, so the guard takes effect in one place */
             bar_guard_note_refusal("block_create", 0);
             return EAGAIN;
         }
@@ -708,8 +709,8 @@ static int block_create(int *out_fd, jnl_obj_t *out_obj) {
         close(fd);
         return e;
     }
-    /* 一次 fstat 同时登记 Own_Object 并取得日志用的 (dev,ino)；预建块也经由此处创建，PCI BAR 路径在上面提前返回。
-     * 取不到 dev/ino 就无法写日志，按创建失败处理，不允许出现不被记录的持有。 */
+    /* one fstat both registers Own_Object and obtains the (dev,ino) for the journal; pre-built blocks are created here too, and the PCI BAR path returned early above.
+     * without dev/ino the journal cannot be written, so treat it as a creation failure; a holding that is not recorded is not allowed. */
     int oe = own_add(fd, "block", out_obj);
     if (oe != EOK) { close(fd); return oe; }
     *out_fd = fd;
@@ -761,7 +762,7 @@ static uint32_t arena_trim(arena_t *a, uint32_t keep, bool revoke) {
         n++;
     }
     if (a->target > a->nblocks) a->target = a->nblocks;
-    /* 块数变了就同步日志；先释放后写日志，崩溃在两者之间只会让日志偏大（偏保守） */
+    /* sync the journal when the block count changed; release first then write, so a crash in between only over-counts the journal (conservative) */
     if (n || a->nblocks == 0) arena_jnl_sync(a);
     return n;
 }
@@ -846,7 +847,7 @@ static void enforce_deadlines(uint64_t now) {
 static int admit(uint32_t tier, model_t *m, uint32_t add) {
     uint64_t bytes = (uint64_t)add * cfg.block_bytes;
     if (m) return (m->ws_used + bytes <= m->ws_reserved) ? EOK : ENOMEM; /* reserved, already paid for */
-    /* 旧占用（legacy 与 unattributed）按层级计入，判断逻辑见 recovery_admit */
+    /* old usage (legacy and unattributed) is counted by tier; the logic is in recovery_admit */
     rc_acct_t a = acct_snapshot();
     switch (recovery_admit(&a, tier, bytes)) {
     case RA_OK:    return EOK;
@@ -858,13 +859,13 @@ static int admit(uint32_t tier, model_t *m, uint32_t add) {
 /* Create the blocks and handles. Caller has checked admission and that the pool has room. */
 static int grant(arena_t *a, aimem_arena_op_t *req, uint32_t add) {
     model_t *m = a->model_id ? model_by_id(a->model_id) : NULL;
-    /* PCI BAR 日志损坏保护：新块无法确认与旧持有者不重叠，直接 EAGAIN。
-     * 模型已预建的块（m->nready）在保护生效之前建成，不受影响。g.bar_guard 只在持有 g.lock 时改变。 */
+    /* PCI BAR journal-corruption guard: a new block cannot be confirmed not to overlap an old holder, so just EAGAIN.
+     * A model's pre-built blocks (m->nready) were built before the guard became active and are unaffected. g.bar_guard changes only while g.lock is held. */
     if (g.dev_n && g.bar_guard && !(m && m->nready >= add)) {
         bar_guard_note_refusal("grant", (int)a->pid);
         return EAGAIN;
     }
-    /* 先占日志槽位再建块：无空槽时直接 EAGAIN 并审计，保证每个持有都有记录（需求 1.2） */
+    /* take the journal slot before building blocks: with no free slot, EAGAIN and audit immediately, so every holding has a record (requirement 1.2) */
     if (a->jslot < 0) {
         a->jslot = jslot_alloc(JNL_KIND_ARENA);
         if (a->jslot < 0) {
@@ -898,7 +899,7 @@ static int grant(arena_t *a, aimem_arena_op_t *req, uint32_t add) {
         else account(a->tier, (int64_t)cfg.block_bytes);
     }
     a->target = a->nblocks;
-    arena_jnl_sync(a);   /* 在回复客户端之前写入日志（纯内存写入） */
+    arena_jnl_sync(a);   /* write the journal before replying to the client (a pure memory write) */
     req->arena_id = a->id;
     req->tier = a->tier;
     req->server_pid = (uint32_t)getpid();
@@ -995,7 +996,7 @@ static uint64_t next_deadline(void) {
 /* Keep every safety model's unused reservation materialised as ready blocks.
  * Called with g.lock held; drops it while the kernel allocates and zeroes pages. */
 static void refill_reserved(void) {
-    if (g.dev_n && g.bar_guard) return;   /* 保护生效期间不补建预建块（解除时 bar_guard_update 会唤醒本函数） */
+    if (g.dev_n && g.bar_guard) return;   /* do not refill pre-built blocks while the guard is active (bar_guard_update wakes this function when it is lifted) */
     for (int i = 0; i < AIMEM_MAX_MODELS; i++) {
         for (;;) {
             model_t *m = &g.models[i];
@@ -1028,7 +1029,7 @@ static void update_level(void) {
     bool held = false;
     for (int i = 0; i < MAX_PENDING; i++) if (g.pending[i].in_use) held = true;
     uint32_t l = AIMEM_LEVEL_NORMAL;
-    /* 日志丢失未确认时级别固定为 critical，确认后恢复正常计算（需求 2.12） */
+    /* while a journal loss is unacknowledged the level is pinned to critical, returning to the normal computation after acknowledgement (requirement 2.12) */
     if (g.lost_unacked || held || f * 100 < (uint64_t)cfg.critical_pct * cfg.pool_bytes) l = AIMEM_LEVEL_CRITICAL;
     else if (f * 100 < (uint64_t)cfg.elevated_pct * cfg.pool_bytes) l = AIMEM_LEVEL_ELEVATED;
     if (l == g.level) return;
@@ -1043,51 +1044,51 @@ static void update_level(void) {
     }
 }
 
-/* ------------------------------------------------------ 重启恢复：旧持有者表与恢复循环
- * （需求 3.1、4.1、4.3、5.4）。旧条目来自启动时解码的日志；同一 pid + 启动时间的多个条目合并为一个持有者。
- * 除 recovery_init（启动期，单线程）外，本节全部由 reaper 线程在持有 g.lock 时访问，
- * 只有 facts_collect 调用期间会释放 g.lock。 */
+/* ------------------------------------------------------ restart recovery: the old-holder table and the recovery loop
+ * (requirements 3.1, 4.1, 4.3, 5.4). Old entries come from the journal decoded at start-up; several entries with the same pid + start time merge into one holder.
+ * Except for recovery_init (start-up, single-threaded), everything here is accessed by the reaper thread while holding g.lock,
+ * and g.lock is released only during the facts_collect call. */
 
-#define REC_RECHECK_MS 1000u   /* 有旧持有者时 reaper 至少每 1000 ms 唤醒并复查一次（需求 5.4） */
+#define REC_RECHECK_MS 1000u   /* while there are old holders, the reaper wakes and rechecks at least every 1000 ms (requirement 5.4) */
 
 typedef struct {
     int32_t    pid;
     uint64_t   start_time;
-    uint32_t   tier;         /* 成员条目中只要有一条是安全层即按安全层处理（安全层绝不被结束） */
-    uint32_t   nent;         /* 尚未清除的成员条目数，0 表示该持有者已处理完 */
-    bool       decided;      /* 已有判定结果 */
-    rd_t       decision;     /* 最近一次判定（由 recovery_apply 执行） */
-    rf_facts_t facts;        /* 最近一次判定所依据的内核事实 */
-    uint64_t   decided_ms;   /* 最近一次判定的时刻（CLOCK_MONOTONIC，毫秒） */
-    /* 审计去重状态（任务 5.2）：记录上一次完整写入审计的决定与事实 */
-    bool       aud_valid;    /* 已写过完整审计 */
+    uint32_t   tier;         /* if any member entry is safety-tier, treat as safety (the safety tier is never terminated) */
+    uint32_t   nent;         /* number of member entries not yet cleared; 0 means this holder is fully handled */
+    bool       decided;      /* a decision has been made */
+    rd_t       decision;     /* the most recent decision (applied by recovery_apply) */
+    rf_facts_t facts;        /* the kernel facts the most recent decision was based on */
+    uint64_t   decided_ms;   /* time of the most recent decision (CLOCK_MONOTONIC, ms) */
+    /* audit de-duplication state (task 5.2): the decision and facts of the last full audit written */
+    bool       aud_valid;    /* a full audit has been written */
     rd_t       aud_decision;
     rf_exist_t aud_exist;
     rf_map_t   aud_maps;
-    uint32_t   aud_repeat;   /* 自上次完整审计以来，决定与事实不变的复查次数 */
+    uint32_t   aud_repeat;   /* number of rechecks since the last full audit with decision and facts unchanged */
 } old_holder_t;
 
-/* KEEP/WAIT 重复复查的审计折中：决定或事实变化时写一条完整记录；不变时前 REC_AUDIT_FULL_REPEATS 次复查
- * 每次写一条简短记录（足够 T22 用时间戳核对约 1000 ms 的复查间隔），之后每 REC_AUDIT_SPARSE_EVERY 次写一条，
- * 避免长期保留的安全层持有者每秒刷屏。 */
+/* audit trade-off for repeated KEEP/WAIT rechecks: write a full record when the decision or facts change; while unchanged, write a short record for the first REC_AUDIT_FULL_REPEATS rechecks
+ * (enough for T22 to verify the ~1000 ms recheck interval by timestamp), then one every REC_AUDIT_SPARSE_EVERY,
+ * so a long-lived safety holder does not flood the log every second. */
 #define REC_AUDIT_FULL_REPEATS 5u
 #define REC_AUDIT_SPARSE_EVERY 30u
-/* KILL 后轮询 /proc/<pid>/as 的上限与间隔（需求 4.6、设计 5.2） */
+/* the cap and interval for polling /proc/<pid>/as after a KILL (requirement 4.6, design 5.2) */
 #define REC_KILL_POLL_MAX_MS  1000u
 #define REC_KILL_POLL_STEP_MS 10u
 
 static struct {
-    jnl_summary_t *sum;                 /* 启动时解码的日志摘要，条目内容只读 */
-    bool           live[JNL_SLOTS];     /* sum->entry[i] 尚未清除 */
-    int32_t        holder[JNL_SLOTS];   /* sum->entry[i] 所属持有者下标 */
+    jnl_summary_t *sum;                 /* the journal summary decoded at start-up, entry contents read-only */
+    bool           live[JNL_SLOTS];     /* sum->entry[i] not yet cleared */
+    int32_t        holder[JNL_SLOTS];   /* the holder index that sum->entry[i] belongs to */
     old_holder_t   h[JNL_SLOTS];
     uint32_t       nholders;
-    uint32_t       nlive;               /* 尚未清除的旧条目数 */
-    uint64_t       grace_end_ms;        /* 宽限期截止：启动时刻 + cfg.recovery_grace_ms */
-    uint64_t       next_check_ns;       /* 下一次恢复循环的时刻 */
+    uint32_t       nlive;               /* number of old entries not yet cleared */
+    uint64_t       grace_end_ms;        /* grace-period end: start time + cfg.recovery_grace_ms */
+    uint64_t       next_check_ns;       /* time of the next recovery loop */
 } rec;
 
-/* 登记启动时解码得到的旧条目。sum 的所有权转交给 rec（不再释放）。仅在启动阶段调用。 */
+/* register the old entries decoded at start-up. Ownership of sum passes to rec (not freed again). Called only during start-up. */
 static void recovery_init(jnl_summary_t *sum) {
     rec.sum = sum;
     rec.nholders = 0;
@@ -1115,8 +1116,8 @@ static void recovery_init(jnl_summary_t *sum) {
     }
 }
 
-/* 清除一条旧条目：清日志槽位、释放槽位占用标记、扣减旧占用账目。调用者持有 g.lock。
- * 清除旧条目时必须同步把 g.jslot_old[slot] 置 false，否则该槽位永远无法复用。 */
+/* clear one old entry: clear the journal slot, release the slot-occupancy flag, and subtract the old usage. The caller holds g.lock.
+ * Clearing an old entry must also set g.jslot_old[slot] to false, or that slot can never be reused. */
 static void old_entry_clear(uint32_t i) {
     if (i >= JNL_SLOTS || !rec.live[i]) return;
     const jnl_entry_t *e = &rec.sum->entry[i];
@@ -1130,8 +1131,8 @@ static void old_entry_clear(uint32_t i) {
     g.n_rec_cleared++;
     rec.nlive--;
     rec.h[rec.holder[i]].nent--;
-    /* PCI BAR 后端：旧持有者已不再占用（清除只发生在其映射消失或进程被结束之后），把它隔离的块清零并放回池。
-     * 若仍有别的存活旧条目声明了同一块（日志被篡改或损坏时才可能），该块继续隔离。 */
+    /* PCI BAR backend: the old holder no longer occupies them (a clear happens only after its mapping is gone or the process is terminated), so zero its quarantined blocks and return them to the pool.
+     * If another surviving old entry still claims the same block (only possible if the journal was tampered with or corrupt), the block stays quarantined. */
     if (g.dev_n && e->blockmap) {
         pthread_mutex_lock(&g.dev_lock);
         for (uint32_t b = 0; b < g.dev_n && b < 64; b++) {
@@ -1149,7 +1150,7 @@ static void old_entry_clear(uint32_t i) {
     }
 }
 
-/* 旧条目在日志中是否仍与快照一致（槽位上至少一份有效副本的 seq 相同）。调用者持有 g.lock。 */
+/* whether an old entry still matches the snapshot in the journal (at least one valid copy in the slot has the same seq). The caller holds g.lock. */
 static bool old_entry_unchanged(uint32_t i, uint64_t seq) {
     if (i >= JNL_SLOTS || !rec.live[i] || !g.jnl) return false;
     uint32_t slot = rec.sum->slot[i];
@@ -1163,15 +1164,15 @@ static bool old_entry_unchanged(uint32_t i, uint64_t seq) {
 
 #ifdef AIMEM_FAULT_INJECT
 /*
- * 故障注入（仅 -DAIMEM_FAULT_INJECT 构建存在，默认构建不含这段代码与环境变量名）：
- * 环境变量 AIMEM_TEST_MAPFAIL=<pid> 时，facts_collect 对该 pid 的 DCMD_PROC_MAPINFO 读取一律视为失败，
- * 走 maps=RM_ERROR 路径。变量未设置、不是正整数或带尾随字符时不注入（不静默放宽）。
- * 只在 reaper 线程调用，无并发。
+ * fault injection (present only in -DAIMEM_FAULT_INJECT builds; the default build has neither this code nor the environment-variable name):
+ * when AIMEM_TEST_MAPFAIL=<pid> is set, facts_collect treats the DCMD_PROC_MAPINFO read for that pid as always failing,
+ * taking the maps=RM_ERROR path. If the variable is unset, not a positive integer, or has trailing characters, nothing is injected (no silent loosening).
+ * Called only on the reaper thread, no concurrency.
  */
-/* 一次 write 输出整行：stdout 与 stderr 重定向到同一文件时，分段输出会与 stdout 的刷新交错，破坏行内容 */
+/* write the whole line in one write: when stdout and stderr go to the same file, piecewise output interleaves with stdout's flushes and corrupts the line */
 static void fi_say(const char *msg) {
     size_t len = strlen(msg);
-    if (write(STDERR_FILENO, msg, len) != (ssize_t)len) { /* 仅诊断输出，写失败不影响注入逻辑 */ }
+    if (write(STDERR_FILENO, msg, len) != (ssize_t)len) { /* diagnostic output only; a write failure does not affect the injection logic */ }
 }
 static bool fi_mapfail(pid_t pid) {
     static int inited;
@@ -1196,14 +1197,14 @@ static bool fi_mapfail(pid_t pid) {
 #endif
 
 /*
- * 采集一个旧持有者的内核事实（不持有 g.lock，因为 /proc 读取是消息往返）。
- * 返回 EOK 表示事实可用（进程不存在也算可用：exist = RF_ABSENT）；
- * 返回 errno 表示无法确认进程身份（open 非 ENOENT 失败，或取不到启动时间），调用者本轮不做判定、下一轮重试，
- * 因为没有启动时间就无法核对身份，宁可不判定也不能凭空清除或结束。
- * 映射表读取失败不是错误返回，而是 facts->maps = RM_ERROR（需求 4.7：视为仍持有）。
+ * gather one old holder's kernel facts (without holding g.lock, because a /proc read is a message round-trip).
+ * Returns EOK when the facts are usable (a non-existent process counts as usable: exist = RF_ABSENT);
+ * returns errno when the process identity cannot be confirmed (open fails with other than ENOENT, or the start time cannot be read), in which case the caller makes no decision this pass and retries next pass,
+ * because without the start time identity cannot be checked, and it is better not to decide than to clear or terminate on no basis.
+ * A mapping-table read failure is not an error return but facts->maps = RM_ERROR (requirement 4.7: treated as still holding).
  */
 static int facts_collect(pid_t pid, const jnl_entry_t *const *ents, uint32_t nent, rf_facts_t *facts) {
-    /* 复制 Own_Object 集合的缓冲区只在 reaper 线程使用，不会并发 */
+    /* the buffer that copies the Own_Object set is used only on the reaper thread, no concurrency */
     static jnl_obj_t own_snap[OWN_MAX];
     memset(facts, 0, sizeof(*facts));
     facts->maps = RM_ERROR;
@@ -1222,14 +1223,14 @@ static int facts_collect(pid_t pid, const jnl_entry_t *const *ents, uint32_t nen
     if (rc != EOK) { close(fd); return rc; }
     facts->start_time = (uint64_t)info.start_time;
 
-    /* 映射表：先取条数，再分配（+16 余量）读取 */
+    /* mapping table: get the count first, then allocate (+16 headroom) and read */
     int failed = 0, n = 0, got = 0;
     uint32_t nm = 0;
     procfs_mapinfo *mi = NULL;
     jnl_obj_t *mapped = NULL;
     rc = devctl(fd, DCMD_PROC_MAPINFO, NULL, 0, &n);
 #ifdef AIMEM_FAULT_INJECT
-    if (fi_mapfail(pid)) rc = EIO;   /* 测试注入：对指定 pid 的映射表读取返回失败 */
+    if (fi_mapfail(pid)) rc = EIO;   /* test injection: make the mapping-table read for the given pid return failure */
 #endif
     if (rc != EOK || n < 0) {
         failed = 1;
@@ -1241,7 +1242,7 @@ static int facts_collect(pid_t pid, const jnl_entry_t *const *ents, uint32_t nen
             failed = 1;
         } else {
             rc = devctl(fd, DCMD_PROC_MAPINFO, mi, (int)(cap * sizeof(*mi)), &got);
-            /* got 超过 cap 说明两次调用之间映射数又增长，缓冲区内容不完整，按失败处理 */
+            /* got exceeding cap means the mapping count grew between the two calls, so the buffer is incomplete and it is treated as a failure */
             if (rc != EOK || got < 0 || (size_t)got > cap) {
                 failed = 1;
             } else {
@@ -1256,7 +1257,7 @@ static int facts_collect(pid_t pid, const jnl_entry_t *const *ents, uint32_t nen
     close(fd);
     if (failed) AUDIT(SLOG2_WARNING, "RECOVERY: pid=%d map table read failed, treated as holding", (int)pid);
 
-    /* 读完映射表之后再复制 Own_Object：读取之前已创建的本实例对象必然已登记在内 */
+    /* copy Own_Object only after reading the mapping table: objects this instance created before the read are guaranteed already registered */
     pthread_mutex_lock(&g.own_lock);
     uint32_t nown = g.own_n < OWN_MAX ? g.own_n : OWN_MAX;
     memcpy(own_snap, g.own, (size_t)nown * sizeof(own_snap[0]));
@@ -1275,7 +1276,7 @@ static int facts_collect(pid_t pid, const jnl_entry_t *const *ents, uint32_t nen
     return EOK;
 }
 
-/* ---- 决定的执行与审计（需求 3.4、4.6、4.8、5.4、6.1）。调用者持有 g.lock。---- */
+/* ---- applying and auditing a decision (requirements 3.4, 4.6, 4.8, 5.4, 6.1). The caller holds g.lock. ---- */
 
 static const char *rd_name(rd_t d) {
     switch (d) {
@@ -1291,7 +1292,7 @@ static const char *rm_name(rf_map_t m) {
 }
 static const char *rec_tier_name(uint32_t tier) { return tier == AIMEM_TIER_SAFETY ? "safety" : "background"; }
 
-/* 持有者的代表条目：只填写身份核对与层级所需字段 */
+/* a holder's representative entry: fills only the fields needed for the identity check and the tier */
 static void rec_rep(uint32_t h, jnl_entry_t *rep) {
     memset(rep, 0, sizeof(*rep));
     rep->pid = rec.h[h].pid;
@@ -1299,7 +1300,7 @@ static void rec_rep(uint32_t h, jnl_entry_t *rep) {
     rep->tier = rec.h[h].tier;
 }
 
-/* 身份核对结果的文字：进程不存在、启动时间不符或一致 */
+/* text for the identity-check result: process absent, start-time mismatch, or match */
 static const char *rec_ident_str(uint32_t h, const rf_facts_t *f) {
     jnl_entry_t rep;
     rec_rep(h, &rep);
@@ -1307,7 +1308,7 @@ static const char *rec_ident_str(uint32_t h, const rf_facts_t *f) {
     return recovery_identity_ok(&rep, f) ? "match" : "start_time_mismatch";
 }
 
-/* 持有者尚未清除的条目字节数之和 */
+/* sum of bytes of the holder's not-yet-cleared entries */
 static uint64_t rec_holder_bytes(uint32_t h) {
     uint64_t b = 0;
     uint32_t n = rec.sum->nentries < JNL_SLOTS ? rec.sum->nentries : JNL_SLOTS;
@@ -1316,13 +1317,13 @@ static uint64_t rec_holder_bytes(uint32_t h) {
     return b;
 }
 
-/* 清除持有者的全部尚存条目（CLEAR 与 KILL 确认后共用） */
+/* clear all of a holder's remaining entries (shared by CLEAR and the confirmed KILL) */
 static void rec_clear_holder(uint32_t h) {
     for (uint32_t i = 0; i < JNL_SLOTS; i++)
         if (rec.live[i] && rec.holder[i] == (int32_t)h) old_entry_clear(i);
 }
 
-/* 写一条完整的决定审计：pid、层级、字节、身份结果、映射结果、决定。 */
+/* write one full decision audit: pid, tier, bytes, identity result, mapping result, decision. */
 static void rec_audit_full(uint32_t h, int sev, uint64_t bytes, const char *decision, const rf_facts_t *f,
                            const char *note) {
     AUDIT(sev, "RECOVERY: decision=%s pid=%d tier=%s bytes=%llu identity=%s maps=%s%s%s", decision,
@@ -1331,8 +1332,8 @@ static void rec_audit_full(uint32_t h, int sev, uint64_t bytes, const char *deci
 }
 
 /*
- * KEEP/WAIT 的审计去重：决定或事实变化时写完整记录；不变时前 REC_AUDIT_FULL_REPEATS 次复查各写一条简短记录
- * （带复查序号，T22 可用时间戳核对约 1000 ms 的复查间隔），之后每 REC_AUDIT_SPARSE_EVERY 次写一条。
+ * KEEP/WAIT audit de-duplication: write a full record when the decision or facts change; while unchanged, write a short record for each of the first REC_AUDIT_FULL_REPEATS rechecks
+ * (with a recheck index, so T22 can verify the ~1000 ms interval by timestamp), then one every REC_AUDIT_SPARSE_EVERY.
  */
 static void rec_audit_hold(uint32_t h) {
     old_holder_t *oh = &rec.h[h];
@@ -1354,7 +1355,7 @@ static void rec_audit_hold(uint32_t h) {
               rm_name(oh->facts.maps));
 }
 
-/* 不持锁轮询 /proc/<pid>/as 直到 ENOENT；超过 max_ms 返回 false。 */
+/* poll /proc/<pid>/as without the lock until ENOENT; return false after max_ms. */
 static bool rec_wait_gone(pid_t pid, uint32_t max_ms) {
     char path[64];
     snprintf(path, sizeof(path), "/proc/%d/as", (int)pid);
@@ -1369,10 +1370,10 @@ static bool rec_wait_gone(pid_t pid, uint32_t max_ms) {
 }
 
 /*
- * 执行 RD_KILL。调用者持有 g.lock；本函数在 facts_collect、kill 与轮询期间释放它（reaper 线程独占 rec，
- * 条目内容只读，因此释放期间 rec 状态不会被改动）。
- * 顺序：重新采集身份与映射 -> 身份一致且仍持有才 SIGKILL -> 轮询至 ENOENT（最长 1000 ms）-> 清除并计数。
- * kill 失败或超时则保留条目，下一轮重新判定。
+ * apply RD_KILL. The caller holds g.lock; this function releases it during facts_collect, the kill, and the poll (the reaper thread owns rec exclusively,
+ * and entry contents are read-only, so rec state is not modified while released).
+ * order: re-gather identity and mapping -> SIGKILL only if identity matches and it still holds -> poll until ENOENT (up to 1000 ms) -> clear and count.
+ * on a failed kill or a timeout, keep the entry and decide again next pass.
  */
 static void recovery_kill(uint32_t h) {
     uint32_t nentries = rec.sum->nentries < JNL_SLOTS ? rec.sum->nentries : JNL_SLOTS;
@@ -1389,7 +1390,7 @@ static void recovery_kill(uint32_t h) {
 
     pthread_mutex_unlock(&g.lock);
     rf_facts_t f2;
-    int fe = facts_collect(pid, ep, nm, &f2);   /* KILL 前立即重采身份（需求 3.4） */
+    int fe = facts_collect(pid, ep, nm, &f2);   /* re-gather identity immediately before the KILL (requirement 3.4) */
     int kerr = 0;
     bool gone = false;
     if (fe == EOK && recovery_identity_ok(&rep, &f2) && f2.maps != RM_FREE) {
@@ -1405,12 +1406,12 @@ static void recovery_kill(uint32_t h) {
         rec_audit_full(h, SLOG2_WARNING, bytes, "KEEP", &none, note);
         return;
     }
-    if (!recovery_identity_ok(&rep, &f2)) {   /* 进程已退出或 pid 被复用：只清除，不发信号 */
+    if (!recovery_identity_ok(&rep, &f2)) {   /* process has exited or pid was reused: clear only, send no signal */
         rec_audit_full(h, SLOG2_NOTICE, bytes, "CLEAR", &f2, "no-signal:identity-changed");
         rec_clear_holder(h);
         return;
     }
-    if (f2.maps == RM_FREE) {                 /* 重采时已不再映射：只清除，不发信号 */
+    if (f2.maps == RM_FREE) {                 /* no longer mapped at re-gather: clear only, send no signal */
         rec_audit_full(h, SLOG2_NOTICE, bytes, "CLEAR", &f2, "no-signal:no-longer-mapped");
         rec_clear_holder(h);
         return;
@@ -1431,8 +1432,8 @@ static void recovery_kill(uint32_t h) {
 }
 
 /*
- * 决定的执行（调用者持有 g.lock，决定已记录在 rec.h[h]）。
- * CLEAR：写审计、清除条目并扣减旧占用；KILL：见 recovery_kill；KEEP/WAIT：只做去重审计，下一轮复查。
+ * apply a decision (the caller holds g.lock, the decision is already in rec.h[h]).
+ * CLEAR: write the audit, clear the entries, and subtract the old usage; KILL: see recovery_kill; KEEP/WAIT: only the de-duplicated audit, rechecked next pass.
  */
 static void recovery_apply(uint32_t h) {
     old_holder_t *oh = &rec.h[h];
@@ -1443,7 +1444,7 @@ static void recovery_apply(uint32_t h) {
         break;
     case RD_KILL:
         recovery_kill(h);
-        oh->aud_valid = false;   /* KILL 结束后若条目保留，下一轮的 KEEP/WAIT 重新写完整记录 */
+        oh->aud_valid = false;   /* if the entry remains after a KILL, next pass's KEEP/WAIT writes a full record again */
         break;
     case RD_KEEP:
     case RD_WAIT:
@@ -1453,7 +1454,7 @@ static void recovery_apply(uint32_t h) {
         break;
     }
 }
-/* 恢复循环的一轮：对每个尚有条目的旧持有者采集事实并判定。调用者持有 g.lock；采集期间释放。 */
+/* one pass of the recovery loop: gather facts and decide for every old holder that still has entries. The caller holds g.lock; it is released during gathering. */
 static void recovery_pass(uint64_t now) {
     if (rec.nlive == 0 || now < rec.next_check_ns) return;
     rec.next_check_ns = now + (uint64_t)REC_RECHECK_MS * 1000000ULL;
@@ -1461,7 +1462,7 @@ static void recovery_pass(uint64_t now) {
 
     for (uint32_t h = 0; h < rec.nholders; h++) {
         if (rec.h[h].nent == 0) continue;
-        /* 加锁状态下快照成员条目与 seq；rep 是代表条目，层级取持有者合并后的层级 */
+        /* snapshot the member entries and seq while locked; rep is the representative entry, with the holder's merged tier */
         uint32_t mem[JNL_SLOTS];
         uint64_t seq[JNL_SLOTS];
         const jnl_entry_t *ep[JNL_SLOTS];
@@ -1487,7 +1488,7 @@ static void recovery_pass(uint64_t now) {
             AUDIT(SLOG2_WARNING, "RECOVERY: pid=%d identity not readable errno=%d, retry next round", (int)pid, fe);
             continue;
         }
-        /* 重新加锁后确认条目仍是快照时的样子，否则本轮放弃，下一轮重新采集 */
+        /* after re-locking, confirm the entries still match the snapshot, otherwise abandon this pass and re-gather next pass */
         bool same = true;
         for (uint32_t k = 0; k < nm; k++)
             if (!old_entry_unchanged(mem[k], seq[k])) { same = false; break; }
@@ -1508,7 +1509,7 @@ static void *reaper(void *arg) {
     pthread_mutex_lock(&g.lock);
     for (;;) {
         uint64_t d = next_deadline();
-        /* 有旧持有者时至少每 REC_RECHECK_MS 唤醒一次 */
+        /* while there are old holders, wake at least every REC_RECHECK_MS */
         if (rec.nlive > 0 && rec.next_check_ns < d) d = rec.next_check_ns;
         if (d == UINT64_MAX) {
             pthread_cond_wait(&g.wake, &g.lock);
@@ -1517,7 +1518,7 @@ static void *reaper(void *arg) {
             pthread_cond_timedwait(&g.wake, &g.lock, &ts);
         }
         uint64_t now = now_ns();
-        recovery_pass(now);   /* 先于 service_pending：清除旧条目会释放旧占用 */
+        recovery_pass(now);   /* before service_pending: clearing old entries releases old usage */
         enforce_deadlines(now);
         service_pending(now);
         refill_reserved();
@@ -1711,9 +1712,9 @@ static int register_model(aimem_register_model_t *r, uint32_t kind, const uidset
     for (uint32_t k = 0; k < nb; k++) {
         int e = block_create(&m->ready[m->nready], &m->ready_obj[m->nready]);
         if (e == EAGAIN && g_loading_manifest && g.dev_n && g.bar_guard) {
-            /* 启动期装载 manifest 遇到保护：无法确认空闲的块不能预建，但驱动不能因此无法启动。
-             * 模型照常登记并计入预留，缺的预建块延后到保护解除时由 refill_reserved 补齐；
-             * 解除之前该模型的 arena 申请得 EAGAIN。 */
+            /* loading the manifest at start-up hits the guard: a block that cannot be confirmed free cannot be pre-built, but the driver must still start.
+             * the model is registered and reserved as usual, the missing pre-built blocks deferred until refill_reserved completes them when the guard lifts;
+             * until then an arena request for this model gets EAGAIN. */
             AUDIT(SLOG2_WARNING, "BARGUARD: model '%s' workspace deferred, %u of %u blocks prebuilt", r->name, m->nready, nb);
             break;
         }
@@ -1738,8 +1739,8 @@ static int register_model(aimem_register_model_t *r, uint32_t kind, const uidset
     return EOK;
 }
 
-/* DCMD_AIMEM_RECOVERY（需求 2.9、2.10、2.12）。调用者持有 g.lock。
- * op 0 查询（任何已授权连接）；op 1 清除来源不明旧占用、op 2 确认日志丢失告警，仅 Loader_Uid。 */
+/* DCMD_AIMEM_RECOVERY (requirements 2.9, 2.10, 2.12). The caller holds g.lock.
+ * op 0 query (any authorized connection); op 1 clear unattributed old usage, op 2 acknowledge the journal-loss warning, both Loader_Uid only. */
 static int handle_recovery(aimem_ocb_t *o, aimem_recovery_t *r) {
     uint32_t op = r->op;
     if (op > 2) return EINVAL;
@@ -1751,11 +1752,11 @@ static int handle_recovery(aimem_ocb_t *o, aimem_recovery_t *r) {
     if (op == 1) {
         uint64_t bytes = g.unattr[0] + g.unattr[1];
         g.unattr[0] = g.unattr[1] = 0;
-        if (g.jnl) jnl_set_unattributed(g.jnl, g.unattr);   /* 持久化，再次崩溃后不会复活 */
+        if (g.jnl) jnl_set_unattributed(g.jnl, g.unattr);   /* persist it, so it does not come back after another crash */
         AUDIT(SLOG2_WARNING, "RECOVERY: clear-unattributed by uid=%u, cleared_bytes=%llu", (unsigned)o->uid,
               (unsigned long long)bytes);
-        bar_guard_update();          /* 条件可能随之解除（未知块清零放回池，仅 PCI BAR 后端） */
-        service_pending(now_ns());   /* 释放了账目，让排队的请求有机会通过 */
+        bar_guard_update();          /* the condition may now lift (unknown blocks zeroed back into the pool, PCI BAR backend only) */
+        service_pending(now_ns());   /* usage was freed, so give queued requests a chance to pass */
     } else if (op == 2) {
         bool was = g.lost_unacked;
         g.lost_unacked = false;
@@ -1818,7 +1819,7 @@ static int handle_map_weights(resmgr_context_t *ctp, aimem_ocb_t *o, aimem_map_w
         AUDIT(SLOG2_WARNING, "DENY: uid=%u pid=%d may not read '%s'", o->uid, (int)o->pid, m->name);
         return EACCES;
     }
-    /* 本连接第一次获得权重授权：写权重日志槽位（obj = vault 的 dev/ino）。无空槽则拒绝并审计（需求 1.3、1.2） */
+    /* this connection's first weight authorization: write the weight journal slot (obj = the vault's dev/ino). With no free slot, refuse and audit (requirements 1.3, 1.2) */
     if (o->wslot < 0 && g.jnl) {
         int32_t s = wslot_acquire(o->pid, o->start_time, tier);
         if (s < 0) {
@@ -2116,10 +2117,10 @@ static int io_read(resmgr_context_t *ctp, io_read_t *msg, void *ocb_v) {
       (unsigned long long)s.total_notified, (unsigned long long)s.total_yielded_blocks,
       (unsigned long long)s.total_forced_blocks, (unsigned long long)s.total_ocb_reclaims,
       (unsigned long long)s.total_oom_rejects, (unsigned long long)s.total_denied, s.pending_requests);
-    {   /* 重启恢复状态行（需求 6.2）：旧占用单位为字节；日志丢失未确认时在计数后附 (unacked) */
+    {   /* restart-recovery status line (requirement 6.2): old usage in bytes; an unacknowledged journal loss appends (unacked) after the count */
         uint32_t rec_holders = 0;
         for (uint32_t k = 0; k < rec.nholders; k++) if (rec.h[k].nent) rec_holders++;
-        char barf[96] = "";   /* 仅 PCI BAR 后端附加：保护状态与被拒绝次数；其他后端输出与原来逐字节相同 */
+        char barf[96] = "";   /* appended on the PCI BAR backend only: guard state and refusal count; other backends print byte-for-byte as before */
         if (g.dev_n) snprintf(barf, sizeof(barf), "bar_alloc_paused=%u bar_refused=%llu ", g.bar_guard ? 1u : 0u,
                               (unsigned long long)g.bar_refused);
         P("recovery legacy_safety=%llu legacy_bg=%llu unattributed=%llu holders=%u cleared=%llu killed=%llu "
@@ -2175,7 +2176,7 @@ static int io_close_ocb(resmgr_context_t *ctp, void *reserved, void *ocb_v) {
             memset(p, 0, sizeof(*p));
         }
     }
-    wslot_release(&o->wslot);   /* 释放本连接对进程权重槽位的引用，最后一个引用才清除（arena 槽位已在 arena_destroy 中清除） */
+    wslot_release(&o->wslot);   /* release this connection's reference to the process weight slot, cleared only at the last reference (arena slots were cleared in arena_destroy) */
     if (arenas) {
         g.n_ocb_reclaims += arenas;
         AUDIT(SLOG2_NOTICE, "CLOSE: pid=%d returned %u arena(s), %u block(s)", (int)o->pid, arenas, blocks);
@@ -2196,8 +2197,8 @@ static aimem_ocb_t *ocb_calloc(resmgr_context_t *ctp, iofunc_attr_t *attr) {
     o->pid = ctp->info.pid;
     o->uid = (uint32_t)ci.cred.euid;
     o->wslot = -1;
-    /* 启动时间只取内核报告的值，在打开连接时读一次，不在分配路径上读取。
-     * 读不到就拒绝这个连接：没有启动时间的日志条目无法用于重启后的身份核对。 */
+    /* the start time is the kernel-reported value only, read once at connection open, not on the allocation path.
+     * if it cannot be read, refuse the connection: a journal entry without a start time cannot be used for the post-restart identity check. */
     int pe = proc_start_time(o->pid, &o->start_time);
     if (pe != EOK) {
         AUDIT(SLOG2_WARNING, "OPEN: cannot read start time of pid=%d errno=%d; connection refused", (int)o->pid, pe);
@@ -2244,10 +2245,10 @@ static int pcibar_init(void) {
         }
         uint8_t *p = mmap(NULL, cfg.block_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
         if (p == MAP_FAILED) { perror("mmap BAR block"); return -1; }
-        /* 这里不清零：块可能仍被上一代存活的持有者占用。先全部隔离（dev_used），
-         * 日志解码后由 pcibar_settle() 决定哪些块清零放回池、哪些继续隔离。 */
+        /* do not zero here: a block may still be occupied by a surviving previous-generation holder. Quarantine all first (dev_used),
+         * and after the journal is decoded pcibar_settle() decides which blocks are zeroed back into the pool and which stay quarantined. */
         g.dev_fd[i] = fd;
-        if (own_add(fd, "pci-bar-block", &g.dev_obj[i]) != EOK) return -1;   /* BAR 块常驻复用，不会移除 */
+        if (own_add(fd, "pci-bar-block", &g.dev_obj[i]) != EOK) return -1;   /* BAR blocks are reused for the lifetime and never removed */
         g.dev_ptr[i] = p;
         g.dev_used[i] = true;
         g.dev_old[i] = false;
@@ -2268,31 +2269,31 @@ static int vault_init(void) {
     if (shm_ctl(g.vault_fd, SHMCTL_ANON | SHMCTL_SEAL, 0, cfg.vault_bytes) != 0) return -1;
     g.vault_base = mmap(NULL, cfg.vault_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, g.vault_fd, 0);
     if (g.vault_base == MAP_FAILED) return -1;
-    if (own_add(g.vault_fd, "vault", &g.vault_obj) != EOK) return -1;   /* 权重日志条目需要 vault 的 dev/ino */
+    if (own_add(g.vault_fd, "vault", &g.vault_obj) != EOK) return -1;   /* weight journal entries need the vaults dev/ino */
     return 0;
 }
 
 /*
- * 打开并解码状态日志（需求 1.1、2.1、2.11、2.12）。
- * 必须在 drop_abilities 与 resmgr_attach 之前调用。失败返回 -1，调用者拒绝启动。
+ * open and decode the state journal (requirements 1.1, 2.1, 2.11, 2.12).
+ * must be called before drop_abilities and resmgr_attach. Returns -1 on failure, and the caller refuses to start.
  */
 static int journal_open(void) {
     int fd = shm_open("/aimem_journal", O_CREAT | O_RDWR, 0600);
     if (fd < 0) { fprintf(stderr, "[devm-aimem] journal: shm_open: %s\n", strerror(errno)); return -1; }
     struct stat st;
     if (fstat(fd, &st) != 0) { perror("[devm-aimem] journal: fstat"); close(fd); return -1; }
-    /* 所有者必须是 root，否则日志内容不可信 */
+    /* the owner must be root, otherwise the journal contents are not trustworthy */
     if (st.st_uid != 0) {
         fprintf(stderr, "[devm-aimem] journal: owner uid %u is not root\n", (unsigned)st.st_uid);
         close(fd);
         return -1;
     }
     if (fchmod(fd, 0600) != 0) { perror("[devm-aimem] journal: fchmod"); close(fd); return -1; }
-    /* 旧版本（条目 576 字节）留下的日志大小不同，不能按新布局解析：下面清空重建并计入一次丢失 */
+    /* a journal left by an old version (576-byte entries) has a different size and cannot be parsed under the new layout: wipe and rebuild below and count one loss */
     const bool size_mismatch = st.st_size != 0 && (size_t)st.st_size != sizeof(jnl_file_t);
     if (ftruncate(fd, (off_t)sizeof(jnl_file_t)) != 0) { perror("[devm-aimem] journal: ftruncate"); close(fd); return -1; }
     void *m = mmap(NULL, sizeof(jnl_file_t), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    close(fd);   /* 映射建立后不再需要描述符 */
+    close(fd);   /* the descriptor is no longer needed once the mapping is set up */
     if (m == MAP_FAILED) { perror("[devm-aimem] journal: mmap"); return -1; }
     jnl_file_t *f = m;
     if (size_mismatch) {
@@ -2306,12 +2307,12 @@ static int journal_open(void) {
         AUDIT(SLOG2_ERROR, "JOURNAL: size mismatch (format changed), reinitialised, journal_lost=1");
         return 0;
     }
-    /* 新建判定：整个文件全零（刚创建或从未写入）。两头部都坏时文件内有非零内容，据此区分 */
+    /* new-journal test: the whole file is zero (just created or never written). Both headers bad means there is non-zero content, which distinguishes them */
     bool is_new = true;
     const uint8_t *raw = (const uint8_t *)f;
     for (size_t i = 0; i < sizeof(*f); i++) if (raw[i]) { is_new = false; break; }
     if (is_new) {
-        jnl_init(f, 0);   /* 新建不累计丢失 */
+        jnl_init(f, 0);   /* a fresh journal does not accumulate a loss */
         g.jnl = f;
         g.jnl_lost = 0;
         printf("[devm-aimem] journal: created new\n");
@@ -2323,7 +2324,7 @@ static int journal_open(void) {
     jnl_decode(f, cfg.pool_bytes, sum);
     const uint32_t lost = sum->lost_count;
     if (!sum->header_ok) {
-        /* 两份头部都坏：零旧占用启动，丢失计数 +1 并持久化，级别 critical 直到确认 */
+        /* both headers bad: start with zero old usage, loss count +1 and persisted, level critical until acknowledged */
         jnl_init(f, sum->lost_count);
         g.lost_unacked = true;
         g.legacy[0] = g.legacy[1] = g.unattr[0] = g.unattr[1] = 0;
@@ -2331,30 +2332,30 @@ static int journal_open(void) {
         AUDIT(SLOG2_ERROR, "JOURNAL: both headers corrupt, reinitialised, journal_lost=%u", sum->lost_count);
     } else {
         for (int t = 0; t < 2; t++) { g.legacy[t] = sum->legacy[t]; g.unattr[t] = sum->unattributed[t]; }
-        /* 旧条目占用的槽位记入槽位表：当前代分配槽位时必须避开它们 */
+        /* record the slots the old entries occupy in the slot table: the current generation must avoid them when allocating slots */
         for (uint32_t i = 0; i < sum->nentries; i++)
             if (sum->slot[i] < JNL_SLOTS) g.jslot_old[sum->slot[i]] = true;
-        jnl_set_unattributed(f, g.unattr);   /* 持久化，再次崩溃也不丢失 */
+        jnl_set_unattributed(f, g.unattr);   /* persist it, so it survives another crash */
         printf("[devm-aimem] journal: decoded %u entries, %u corrupt, legacy=%llu/%llu unattributed=%llu/%llu\n",
                sum->nentries, sum->ncorrupt, (unsigned long long)g.legacy[0], (unsigned long long)g.legacy[1],
                (unsigned long long)g.unattr[0], (unsigned long long)g.unattr[1]);
         AUDIT(SLOG2_INFO, "JOURNAL: decoded entries=%u corrupt=%u legacy=%llu/%llu unattributed=%llu/%llu",
               sum->nentries, sum->ncorrupt, (unsigned long long)g.legacy[0], (unsigned long long)g.legacy[1],
               (unsigned long long)g.unattr[0], (unsigned long long)g.unattr[1]);
-        recovery_init(sum);   /* 摘要所有权转交恢复循环（旧持有者表），不再释放 */
+        recovery_init(sum);   /* ownership of the summary passes to the recovery loop (the old-holder table), not freed again */
         sum = NULL;
     }
     g.jnl = f;
     g.jnl_lost = lost;
-    free(sum);   /* 头部损坏路径下释放；转交后 sum 为 NULL，free(NULL) 无动作 */
+    free(sum);   /* freed on the corrupt-header path; after hand-off sum is NULL, and free(NULL) does nothing */
     return 0;
 }
 /*
- * PCI BAR 后端：日志解码之后决定每个 BAR 块的去向（FAILURE_MODEL 3.7 修复）。
- * 被上一代存活旧条目（rec.sum 中 blockmap 声明的块）占用的块：保持 dev_used、标记 dev_old，不清零，
- * 旧条目清除时由 old_entry_clear 清零放回池；其余块清零并放回池。
- * 局限：日志整体丢失或条目两份副本都损坏时，块序号不可知，这些块按空闲处理（见文档）。
- * 只在启动阶段单线程调用。
+ * PCI BAR backend: decide each BAR block's fate after the journal is decoded (FAILURE_MODEL 3.7 fix).
+ * blocks occupied by a surviving previous-generation old entry (blocks claimed by blockmap in rec.sum): keep dev_used, mark dev_old, do not zero,
+ * and old_entry_clear zeroes them back into the pool when the old entry is cleared; all other blocks are zeroed and returned to the pool.
+ * limitation: when the journal is lost entirely or both copies of an entry are corrupt, the block indices are unknown and those blocks are treated as free (see the docs).
+ * called single-threaded at start-up only.
  */
 static void pcibar_settle(void) {
     if (!g.dev_n) return;
@@ -2364,18 +2365,18 @@ static void pcibar_settle(void) {
         for (uint32_t k = 0; k < n; k++)
             if (rec.sum->entry[k].kind == JNL_KIND_ARENA) held |= rec.sum->entry[k].blockmap;
     }
-    /* 日志不可信（来源不明占用 > 0 或日志丢失未确认）：非声明块无法确认空闲，保持隔离且不清零。
-     * 清零会改写仍被旧持有者映射的物理内存；这些块的清零推迟到保护解除（bar_guard_update）。 */
+    /* the journal is not trustworthy (unattributed usage > 0 or an unacknowledged journal loss): an unclaimed block cannot be confirmed free, so keep it quarantined and do not zero it.
+     * zeroing would overwrite physical memory an old holder still maps; zeroing these blocks is deferred until the guard lifts (bar_guard_update). */
     const int guard = rc_bar_guard_active(g.unattr, g.lost_unacked ? 1 : 0);
     uint32_t nheld = 0, nfree = 0, nunk = 0;
     for (uint32_t i = 0; i < g.dev_n; i++) {
         switch (rc_bar_block_class(i, held, guard)) {
         case RC_BLK_OLD:
-            g.dev_old[i] = true;   /* 保持 dev_used */
+            g.dev_old[i] = true;   /* keep dev_used */
             nheld++;
             break;
         case RC_BLK_UNK:
-            g.dev_unk[i] = true;   /* 保持 dev_used，不清零 */
+            g.dev_unk[i] = true;   /* keep dev_used, do not zero */
             nunk++;
             break;
         default:
@@ -2385,7 +2386,7 @@ static void pcibar_settle(void) {
             break;
         }
     }
-    bar_guard_update();   /* 设置 bar_guard 并写 ACTIVE 审计（条件不成立时无动作） */
+    bar_guard_update();   /* set bar_guard and write the ACTIVE audit (does nothing if the condition does not hold) */
     printf("[devm-aimem] pci-bar: %u blocks quarantined for surviving old holders, %u zeroed and free", nheld, nfree);
     if (nunk) printf(", %u unconfirmed blocks quarantined (journal untrusted, allocation paused)", nunk);
     printf("\n");
@@ -2472,7 +2473,7 @@ int main(int argc, char **argv) {
     pthread_mutex_init(&g.own_lock, NULL);
     if (cfg.pci_vid && pcibar_init() != 0) { fprintf(stderr, "[devm-aimem] refusing to start: PCI BAR backend\n"); return EXIT_FAILURE; }
     if (vault_init() != 0) { perror("[devm-aimem] vault"); return EXIT_FAILURE; }
-    /* 当前代 = 本驱动进程的启动时间（内核报告），写入每个日志条目 */
+    /* current generation = this driver process's start time (kernel-reported), written into every journal entry */
     int ge = proc_start_time(getpid(), &g.generation);
     if (ge != EOK) { fprintf(stderr, "[devm-aimem] refusing to start: own start time: %s\n", strerror(ge)); return EXIT_FAILURE; }
     if (journal_open() != 0) { fprintf(stderr, "[devm-aimem] refusing to start: journal unavailable\n"); return EXIT_FAILURE; }

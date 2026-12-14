@@ -166,19 +166,19 @@ typedef struct {
     aimem_arena_info_t arena[AIMEM_MAX_ARENAS];
 } aimem_list_t;
 
-/* 重启恢复查询与操作（DCMD_AIMEM_RECOVERY）。op 1、2 仅 Loader_Uid，否则 EACCES。 */
-#define AIMEM_RECOVERY_QUERY   0U   /* 查询 */
-#define AIMEM_RECOVERY_CLEAR   1U   /* 清除来源不明旧占用 */
-#define AIMEM_RECOVERY_ACK     2U   /* 确认日志丢失告警 */
+/* Restart-recovery query and operations (DCMD_AIMEM_RECOVERY). ops 1, 2 are Loader_Uid only, otherwise EACCES. */
+#define AIMEM_RECOVERY_QUERY   0U   /* query */
+#define AIMEM_RECOVERY_CLEAR   1U   /* clear unattributed old usage */
+#define AIMEM_RECOVERY_ACK     2U   /* acknowledge the journal-loss warning */
 typedef struct {
     uint32_t op;                  /* IN: AIMEM_RECOVERY_* */
-    uint32_t holders;             /* OUT: 剩余旧持有者 */
-    uint64_t legacy_bytes[2];     /* OUT: 可读旧条目字节和，按层级（0 后台，1 安全） */
-    uint64_t unattributed[2];     /* OUT: 来源不明旧占用，按层级 */
-    uint64_t cleared;             /* OUT: 已清除的旧条目数 */
-    uint64_t killed;              /* OUT: 被结束的旧持有者数 */
-    uint32_t journal_lost;        /* OUT: 日志丢失累计次数 */
-    uint32_t lost_unacked;        /* OUT: 1 = 日志丢失告警尚未确认 */
+    uint32_t holders;             /* OUT: remaining old holders */
+    uint64_t legacy_bytes[2];     /* OUT: sum of readable old-entry bytes, by tier (0 background, 1 safety) */
+    uint64_t unattributed[2];     /* OUT: unattributed old usage, by tier */
+    uint64_t cleared;             /* OUT: number of old entries cleared */
+    uint64_t killed;              /* OUT: number of old holders terminated */
+    uint32_t journal_lost;        /* OUT: cumulative journal-loss count */
+    uint32_t lost_unacked;        /* OUT: 1 = the journal-loss warning is not yet acknowledged */
 } aimem_recovery_t;
 
 #define DCMD_AIMEM_REGISTER_MODEL  __DIOTF(_DCMD_MISC, 0x80, aimem_register_model_t)

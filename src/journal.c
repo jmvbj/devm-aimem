@@ -1,13 +1,13 @@
 /*
- * journal.c —— 状态日志写入侧实现（可移植，不依赖 QNX API）
+ * journal.c - the write side of the state journal (portable, no QNX API)
  *
- * 只做内存读写，不做文件 I/O，不发消息，可在分配路径上持锁调用。
+ * Memory reads/writes only, no file I/O and no messages, so it can be called holding the lock on the allocation path.
  */
 #include "journal.h"
 
 #include <string.h>
 
-/* 写入顺序屏障：保证"先清有效标记、再写内容、最后置有效标记"的顺序不被编译器或 CPU 重排 */
+/* write-ordering barrier: keeps the "clear valid, write contents, set valid last" order from being reordered by the compiler or CPU */
 #define JNL_BARRIER() __atomic_thread_fence(__ATOMIC_SEQ_CST)
 
 uint64_t jnl_fnv1a(const void *p, size_t n)
@@ -34,7 +34,7 @@ uint64_t jnl_lost_crc(const jnl_lost_t *l)
     return jnl_fnv1a(l, offsetof(jnl_lost_t, crc));
 }
 
-/* 读取头部 seq 的最大值（只采信魔数与校验值都正确的头部） */
+/* read the maximum header seq (trusting only headers whose magic and checksum are both correct) */
 static uint64_t jnl_max_seq(const jnl_file_t *f)
 {
     uint64_t m = 0;
@@ -45,24 +45,24 @@ static uint64_t jnl_max_seq(const jnl_file_t *f)
     return m;
 }
 
-/* 条目是否有效（有效标记、层级范围、校验值都通过） */
+/* whether an entry is valid (valid flag, tier range, and checksum all pass) */
 static int jnl_entry_ok(const jnl_entry_t *e)
 {
     return e->valid == JNL_ENTRY_VALID && e->tier < JNL_TIERS && e->crc == jnl_entry_crc(e);
 }
 
-/* 饱和加法：伪造的巨大字节数不会回绕 */
+/* saturating addition: a forged huge byte count cannot wrap */
 static uint64_t jnl_sat_add(uint64_t a, uint64_t b)
 {
     return (a > UINT64_MAX - b) ? UINT64_MAX : a + b;
 }
 
-/* 重算一份头部：total_bytes 取本副本全部有效条目的字节和；ua 非空时同时改写 unattributed */
+/* recompute one header: total_bytes is the sum of this copy's valid entries' bytes; if ua is non-NULL, unattributed is rewritten too */
 static void jnl_refresh_header(jnl_copy_t *c, uint64_t seq, const uint64_t *ua)
 {
     uint64_t total[JNL_TIERS] = {0, 0};
     for (uint32_t i = 0; i < JNL_SLOTS; i++) {
-        /* 饱和累加：伪造的巨大字节数不得回绕，否则 unattributed 会被低估 */
+        /* saturating accumulation: a forged huge byte count must not wrap, or unattributed would be under-counted */
         if (jnl_entry_ok(&c->e[i]))
             total[c->e[i].tier] = jnl_sat_add(total[c->e[i].tier], c->e[i].bytes);
     }
@@ -87,7 +87,7 @@ void jnl_put(jnl_file_t *f, uint32_t slot, const jnl_entry_t *content)
 
     const uint64_t seq = jnl_max_seq(f) + 1;
 
-    /* 在本地构造完整条目，未使用的对象位清零，使校验值可复现 */
+    /* build the full entry locally, zeroing unused object slots so the checksum is reproducible */
     jnl_entry_t t;
     memset(&t, 0, sizeof t);
     t.kind = content->kind;
@@ -103,7 +103,7 @@ void jnl_put(jnl_file_t *f, uint32_t slot, const jnl_entry_t *content)
     t.valid = JNL_ENTRY_VALID;
     t.crc = jnl_entry_crc(&t);
 
-    /* 每份副本：valid=0 → 内容与 crc → valid=VALID；A、B 依次写 */
+    /* each copy: valid=0 -> contents and crc -> valid=VALID; A then B */
     for (int c = 0; c < 2; c++) {
         jnl_entry_t *d = &f->copy[c].e[slot];
         volatile uint32_t *vp = &d->valid;
@@ -117,7 +117,7 @@ void jnl_put(jnl_file_t *f, uint32_t slot, const jnl_entry_t *content)
         JNL_BARRIER();
     }
 
-    /* 两份头部依次重算 */
+    /* both headers recomputed in turn */
     for (int c = 0; c < 2; c++) jnl_refresh_header(&f->copy[c], seq, NULL);
 }
 
@@ -153,7 +153,7 @@ void jnl_init(jnl_file_t *f, uint32_t lost_count)
 
     memset(f, 0, sizeof *f);
 
-    /* 丢失计数记录：独立 crc，不属于任何一份副本 */
+    /* loss-count record: its own crc, part of neither copy */
     jnl_lost_t l;
     memset(&l, 0, sizeof l);
     l.magic = JNL_LOST_MAGIC;
@@ -162,20 +162,20 @@ void jnl_init(jnl_file_t *f, uint32_t lost_count)
     f->lost = l;
     JNL_BARRIER();
 
-    /* 两份空头部依次生成 */
+    /* both empty headers generated in turn */
     static const uint64_t zero[2] = {0, 0};
     for (int c = 0; c < 2; c++) jnl_refresh_header(&f->copy[c], 0, zero);
 }
 
-/* ---------------- 解码侧（纯函数，只读） ---------------- */
+/* ---------------- decode side (pure function, read-only) ---------------- */
 
-/* 头部是否有效（魔数与校验值都正确） */
+/* whether a header is valid (magic and checksum both correct) */
 static int jnl_hdr_ok(const jnl_header_t *h)
 {
     return h->magic == JNL_MAGIC && h->crc == jnl_header_crc(h);
 }
 
-/* 条目内容是否全零（已清除或从未使用的槽位） */
+/* whether an entry's contents are all zero (a cleared or never-used slot) */
 static int jnl_entry_zero(const jnl_entry_t *e)
 {
     const uint8_t *p = (const uint8_t *)e;
@@ -183,7 +183,7 @@ static int jnl_entry_zero(const jnl_entry_t *e)
     return 1;
 }
 
-/* 从 cap 中扣除 want，返回实际可用量并更新 cap */
+/* subtract want from cap, return the amount actually available, and update cap */
 static uint64_t jnl_take(uint64_t want, uint64_t *cap)
 {
     uint64_t r = want < *cap ? want : *cap;
@@ -197,7 +197,7 @@ void jnl_decode(const jnl_file_t *f, uint64_t pool_capacity, jnl_summary_t *out)
     memset(out, 0, sizeof *out);
     if (!f) return;
 
-    /* 丢失计数记录：校验失败时按 0 处理 */
+    /* loss-count record: treated as 0 if its checksum fails */
     const uint32_t lost = (f->lost.magic == JNL_LOST_MAGIC && f->lost.crc == jnl_lost_crc(&f->lost))
                           ? f->lost.count : 0;
     out->lost_count = lost;
@@ -205,19 +205,19 @@ void jnl_decode(const jnl_file_t *f, uint64_t pool_capacity, jnl_summary_t *out)
     const int okA = jnl_hdr_ok(&f->copy[0].hdr);
     const int okB = jnl_hdr_ok(&f->copy[1].hdr);
     if (!okA && !okB) {
-        /* 两个头部都坏：零旧占用，丢失计数 +1（饱和） */
+        /* both headers bad: zero old usage, loss count +1 (saturating) */
         out->header_ok = 0;
         out->lost_count = lost == UINT32_MAX ? lost : lost + 1;
         return;
     }
     out->header_ok = 1;
 
-    /* 选头部：两份都有效取 seq 较大者，相等取 A */
+    /* pick a header: if both are valid take the larger seq, ties take A */
     const jnl_header_t *hd;
     if (okA && okB) hd = (f->copy[1].hdr.seq > f->copy[0].hdr.seq) ? &f->copy[1].hdr : &f->copy[0].hdr;
     else hd = okA ? &f->copy[0].hdr : &f->copy[1].hdr;
 
-    /* 逐条选择副本 */
+    /* pick a copy per entry */
     for (uint32_t i = 0; i < JNL_SLOTS; i++) {
         const jnl_entry_t *a = &f->copy[0].e[i];
         const jnl_entry_t *b = &f->copy[1].e[i];
@@ -227,17 +227,17 @@ void jnl_decode(const jnl_file_t *f, uint64_t pool_capacity, jnl_summary_t *out)
         if (va && vb) sel = (b->seq > a->seq) ? b : a;
         else if (va) sel = a;
         else if (vb) sel = b;
-        else if (jnl_entry_zero(a) && jnl_entry_zero(b)) continue;   /* 正常空槽 */
-        else { out->ncorrupt++; continue; }                          /* 两份都坏 */
+        else if (jnl_entry_zero(a) && jnl_entry_zero(b)) continue;   /* a normal empty slot */
+        else { out->ncorrupt++; continue; }                          /* both corrupt */
 
         jnl_entry_t *d = &out->entry[out->nentries];
         *d = *sel;
-        if (d->nobj > JNL_MAX_OBJ) d->nobj = JNL_MAX_OBJ;            /* 防御：对象个数不越界 */
+        if (d->nobj > JNL_MAX_OBJ) d->nobj = JNL_MAX_OBJ;            /* defensive: keep the object count in range */
         out->slot[out->nentries++] = i;
         out->legacy[d->tier] = jnl_sat_add(out->legacy[d->tier], d->bytes);
     }
 
-    /* 来源不明旧占用：头部持久化值，存在损坏条目时再加上头部总量与可读和之差 */
+    /* unattributed old usage: the header's persisted value, plus the difference between the header total and the readable sum when corrupt entries exist */
     for (uint32_t t = 0; t < JNL_TIERS; t++) {
         uint64_t ua = hd->unattributed[t];
         if (out->ncorrupt > 0 && hd->total_bytes[t] > out->legacy[t])
@@ -245,7 +245,7 @@ void jnl_decode(const jnl_file_t *f, uint64_t pool_capacity, jnl_summary_t *out)
         out->unattributed[t] = ua;
     }
 
-    /* 按池容量截断（需求 2.13）：依次 legacy[0]、legacy[1]、unattributed[0]、unattributed[1] */
+    /* clamp to pool capacity (requirement 2.13): legacy[0], legacy[1], unattributed[0], unattributed[1] in order */
     uint64_t cap = pool_capacity;
     out->legacy[0] = jnl_take(out->legacy[0], &cap);
     out->legacy[1] = jnl_take(out->legacy[1], &cap);

@@ -5,7 +5,7 @@
  *   aimemctl stats                          counters, one key=value per line (for scripts)
  *   aimemctl load <name> <file> <safety|background> [workspace_mb]
  *   aimemctl revoke <pid>                   take back every block held by <pid> (loader uid only)
- *   aimemctl recovery [clear-unattributed|ack]   重启恢复查询 / 清除来源不明占用 / 确认日志丢失告警
+ *   aimemctl recovery [clear-unattributed|ack]   query restart recovery / clear unattributed usage / acknowledge the journal-loss warning
  */
 #define _QNX_SOURCE
 #include <devctl.h>
@@ -181,7 +181,7 @@ static int cmd_revoke(int argc, char **argv) {
     return 0;
 }
 
-/* 重启恢复：查询（无参数）、clear-unattributed（op 1）、ack（op 2）。失败返回 1，参数错误返回 2。 */
+/* Restart recovery: query (no argument), clear-unattributed (op 1), ack (op 2). Returns 1 on failure, 2 on a bad argument. */
 static int cmd_recovery(int argc, char **argv) {
     uint32_t op = AIMEM_RECOVERY_QUERY;
     const char *what = "recovery";
@@ -201,7 +201,7 @@ static int cmd_recovery(int argc, char **argv) {
     close(fd);
     if (rc != EOK) {
         if (rc == EACCES)
-            fprintf(stderr, "aimemctl: %s: 权限不足 (EACCES)，该操作仅 loader uid 可执行\n", what);
+            fprintf(stderr, "aimemctl: %s: permission denied (EACCES); this operation is restricted to a loader uid\n", what);
         else
             fprintf(stderr, "aimemctl: %s: errno=%d (%s)\n", what, rc, strerror(rc));
         return 1;

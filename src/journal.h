@@ -1,9 +1,9 @@
 /*
- * journal.h —— devm-aimem 重启恢复用的状态日志（可移植，不依赖 QNX API）
+ * journal.h - the state journal for devm-aimem restart recovery (portable, no QNX API)
  *
- * 日志放在具名共享内存对象里，驱动退出后仍然存在。内含两份完整副本（A、B）和一个丢失计数记录。
- * 每个条目、每个头部都带独立的 64 位 FNV-1a 校验值。
- * 本文件含数据结构、常量、写入接口和解码接口 jnl_decode。
+ * The journal lives in a named shared-memory object and survives the driver exiting. It holds two full copies (A, B) and one loss-count record.
+ * Every entry and every header carries its own 64-bit FNV-1a checksum.
+ * This file has the data structures, constants, the write interface, and the decode interface jnl_decode.
  */
 #ifndef AIMEM_JOURNAL_H
 #define AIMEM_JOURNAL_H
@@ -12,97 +12,97 @@
 #include <stdint.h>
 
 #define JNL_MAGIC        0x4A4D4941u   /* "AIMJ" */
-#define JNL_LOST_MAGIC   0x544C4D41u   /* 丢失计数记录魔数 */
-#define JNL_VERSION      2u            /* 2：条目新增 blockmap（PCI BAR 块位图），条目 576 -> 584 字节 */
+#define JNL_LOST_MAGIC   0x544C4D41u   /* magic for the loss-count record */
+#define JNL_VERSION      2u            /* 2: entry gains blockmap (PCI BAR block bitmap), entry 576 -> 584 bytes */
 #define JNL_ENTRY_VALID  0x56414C44u   /* "VALD" */
-#define JNL_ARENA_SLOTS  128           /* 2 x AIMEM_MAX_ARENAS：容纳一代旧条目 + 当前代 */
+#define JNL_ARENA_SLOTS  128           /* 2 x AIMEM_MAX_ARENAS: holds one generation of old entries + the current one */
 #define JNL_WEIGHT_SLOTS 64
 #define JNL_SLOTS        (JNL_ARENA_SLOTS + JNL_WEIGHT_SLOTS)
-#define JNL_MAX_OBJ      32            /* = AIMEM_MAX_BLOCKS；权重条目只用 1 个 */
+#define JNL_MAX_OBJ      32            /* = AIMEM_MAX_BLOCKS; a weight entry uses only 1 */
 
 #define JNL_KIND_ARENA   0u
 #define JNL_KIND_WEIGHTS 1u
-#define JNL_TIERS        2u            /* 层级数：0 后台，1 安全（与 AIMEM_TIER_* 一致） */
+#define JNL_TIERS        2u            /* number of tiers: 0 background, 1 safety (matching AIMEM_TIER_*) */
 
 typedef struct { uint64_t dev, ino; } jnl_obj_t;
 
 typedef struct {
-    uint32_t  valid;        /* 最后写；JNL_ENTRY_VALID 表示有效，0 表示空槽或正在写 */
+    uint32_t  valid;        /* written last; JNL_ENTRY_VALID means valid, 0 means empty slot or mid-write */
     uint32_t  kind;         /* 0 arena, 1 weights */
-    uint64_t  seq;          /* 单调递增，两份副本都有效时取较大者（由 jnl_put 赋值） */
-    uint64_t  generation;   /* 写入该条目的驱动实例启动时间 */
+    uint64_t  seq;          /* monotonically increasing; if both copies are valid, the larger wins (set by jnl_put) */
+    uint64_t  generation;   /* start time of the driver instance that wrote this entry */
     int32_t   pid;
     uint32_t  tier;         /* AIMEM_TIER_* */
     uint64_t  start_time;   /* DCMD_PROC_INFO.start_time */
-    uint64_t  bytes;        /* 计入内存池的字节数（权重条目为 0） */
+    uint64_t  bytes;        /* bytes charged to the pool (0 for a weight entry) */
     uint32_t  nobj;
     uint32_t  reserved;
     jnl_obj_t obj[JNL_MAX_OBJ];
-    uint64_t  blockmap;     /* PCI BAR 后端：该条目占用的 BAR 块序号位图（bit i = 块 i，上限 64 块 = AIMEM_MAX_ARENAS）；其他后端为 0 */
-    uint64_t  crc;          /* 覆盖 valid 之后到 crc 之前的全部字段 */
+    uint64_t  blockmap;     /* PCI BAR backend: bitmap of BAR block indices this entry occupies (bit i = block i, up to 64 = AIMEM_MAX_ARENAS); 0 on other backends */
+    uint64_t  crc;          /* covers all fields after valid and before crc */
 } jnl_entry_t;
 
 typedef struct {
     uint32_t magic, version, size, reserved;
     uint64_t seq;
-    uint64_t total_bytes[2];        /* 按层级：所有有效条目字节和 */
-    uint64_t unattributed[2];       /* 持久化的来源不明旧占用 */
-    uint64_t crc;                   /* 覆盖 crc 之前的全部字段 */
+    uint64_t total_bytes[2];        /* by tier: sum of all valid entries' bytes */
+    uint64_t unattributed[2];       /* persisted unattributed old usage */
+    uint64_t crc;                   /* covers all fields before crc */
 } jnl_header_t;
 
 typedef struct { jnl_header_t hdr; jnl_entry_t e[JNL_SLOTS]; } jnl_copy_t;
 typedef struct { uint32_t magic; uint32_t count; uint64_t crc; } jnl_lost_t;
 typedef struct { jnl_copy_t copy[2]; jnl_lost_t lost; } jnl_file_t;
 
-/* 无填充字节，布局固定，保证校验值与跨进程读取一致 */
-_Static_assert(sizeof(jnl_obj_t) == 16, "jnl_obj_t 大小");
-_Static_assert(sizeof(jnl_entry_t) == 584, "jnl_entry_t 大小");
-_Static_assert(sizeof(jnl_header_t) == 64, "jnl_header_t 大小");
-_Static_assert(sizeof(jnl_lost_t) == 16, "jnl_lost_t 大小");
+/* no padding, fixed layout, so the checksum and cross-process reads stay consistent */
+_Static_assert(sizeof(jnl_obj_t) == 16, "jnl_obj_t size");
+_Static_assert(sizeof(jnl_entry_t) == 584, "jnl_entry_t size");
+_Static_assert(sizeof(jnl_header_t) == 64, "jnl_header_t size");
+_Static_assert(sizeof(jnl_lost_t) == 16, "jnl_lost_t size");
 
-/* 64 位 FNV-1a（与驱动现有 fnv1a() 算法相同） */
+/* 64-bit FNV-1a (same algorithm as the driver's existing fnv1a()) */
 uint64_t jnl_fnv1a(const void *p, size_t n);
 
-/* 校验值计算：条目覆盖 kind..reserved/obj（valid 之后、crc 之前）；头部覆盖 crc 之前；丢失记录覆盖 magic、count */
+/* checksum scope: an entry covers kind..reserved/obj (after valid, before crc); a header covers everything before crc; the loss record covers magic and count */
 uint64_t jnl_entry_crc(const jnl_entry_t *e);
 uint64_t jnl_header_crc(const jnl_header_t *h);
 uint64_t jnl_lost_crc(const jnl_lost_t *l);
 
 /*
- * 写一条（slot 越界或 content 为空时不做任何事）。
- * 每份副本依次执行：valid=0 → 内容+crc → valid=VALID；A、B 依次写；
- * 然后两份头部依次重算 total_bytes 与 crc。
- * seq 由本函数赋值（两份头部有效 seq 的最大值 + 1），忽略 content->seq、valid、crc。
- * nobj 超过 JNL_MAX_OBJ 时按 JNL_MAX_OBJ 截断；tier 必须小于 JNL_TIERS，否则不写入。
+ * Write one entry (does nothing if slot is out of range or content is NULL).
+ * Each copy in turn: valid=0 -> contents+crc -> valid=VALID; A then B;
+ * then both headers recompute total_bytes and crc in turn.
+ * seq is assigned here (max of the two headers' valid seq + 1), ignoring content->seq, valid, crc.
+ * nobj is clamped to JNL_MAX_OBJ; tier must be less than JNL_TIERS, otherwise nothing is written.
  */
 void jnl_put(jnl_file_t *f, uint32_t slot, const jnl_entry_t *content);
 
-/* 清除一个槽位：两份副本依次 valid=0 并清零内容，然后两份头部依次重算 */
+/* Clear one slot: each copy valid=0 and zeroed in turn, then both headers recomputed in turn */
 void jnl_clear(jnl_file_t *f, uint32_t slot);
 
-/* 保存来源不明旧占用：两份头部依次改写并重算 crc */
+/* Store unattributed old usage: each header is rewritten and its crc recomputed in turn */
 void jnl_set_unattributed(jnl_file_t *f, const uint64_t ua[2]);
 
-/* 初始化为空日志（全部清零，两份头部有效），并写入带独立 crc 的丢失计数 */
+/* Initialize an empty journal (all zeroed, both headers valid) and write the loss count with its own crc */
 void jnl_init(jnl_file_t *f, uint32_t lost_count);
 
-/* 解码汇总结果（需求 2.1、2.5、2.6、2.7、2.11、2.13） */
+/* decode summary (requirements 2.1, 2.5, 2.6, 2.7, 2.11, 2.13) */
 typedef struct {
-    int      header_ok;            /* 至少一个头部有效 */
-    uint32_t lost_count;           /* 已包含本次（若两头部都坏则 +1） */
-    uint32_t nentries;             /* 可读条目数 */
-    uint32_t slot[JNL_SLOTS];      /* 可读条目所在槽位 */
-    jnl_entry_t entry[JNL_SLOTS];  /* 选定副本中的条目内容 */
-    uint32_t ncorrupt;             /* 两份副本都损坏的条目数 */
-    uint64_t legacy[2];            /* 可读条目按层级字节和 */
-    uint64_t unattributed[2];      /* 头部 unattributed + max(0, 头部总量 - 可读和)（仅当存在损坏条目） */
+    int      header_ok;            /* at least one header is valid */
+    uint32_t lost_count;           /* already includes this time (+1 if both headers are bad) */
+    uint32_t nentries;             /* number of readable entries */
+    uint32_t slot[JNL_SLOTS];      /* slots of the readable entries */
+    jnl_entry_t entry[JNL_SLOTS];  /* entry contents from the chosen copy */
+    uint32_t ncorrupt;             /* number of entries corrupt in both copies */
+    uint64_t legacy[2];            /* readable entries' bytes, by tier */
+    uint64_t unattributed[2];      /* header unattributed + max(0, header total - readable sum) (only when corrupt entries exist) */
 } jnl_summary_t;
 
 /*
- * 纯函数：只读 f，结果写入 out。
- * 逐条选择校验有效的副本；两份都有效取 seq 较大者（相等取 A）；两份都坏计入 ncorrupt。
- * 两个头部都坏：条目为空、legacy/unattributed 为 0、lost_count + 1。
- * pool_capacity：legacy 与 unattributed 四项之和按顺序截断到该容量以内。
+ * Pure function: reads f only, writes the result into out.
+ * Per entry, pick the copy with a valid checksum; if both are valid take the larger seq (ties take A); if both are bad count it into ncorrupt.
+ * Both headers bad: no entries, legacy/unattributed 0, lost_count + 1.
+ * pool_capacity: the four legacy and unattributed terms are clamped in order to stay within this capacity.
  */
 void jnl_decode(const jnl_file_t *f, uint64_t pool_capacity, jnl_summary_t *out);
 

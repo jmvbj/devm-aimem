@@ -341,10 +341,10 @@ static int cmd_safety(int argc, char **argv) {
 }
 
 /*
- * 顽固持有者（T22）：分配 mb MiB 后只睡眠 s 秒，不再调用驱动，也不处理回收脉冲。
- * 层级由运行身份（uid 与优先级）决定，不由本参数决定：后台用 "on -u 1001:1001 -p 10r"，
- * 安全层用 "on -u 1002:1002 -p 60f"。可选参数 safety 表示期望安全层，实际层级不符时报错退出；
- * 可再接 model_id（安全模型的预留工作区，缺省 0）。
+ * Stubborn holder (T22): allocate mb MiB, then just sleep s seconds, making no further driver calls and ignoring reclaim pulses.
+ * The tier is decided by the run identity (uid and priority), not by this argument: background uses "on -u 1001:1001 -p 10r",
+ * safety uses "on -u 1002:1002 -p 60f". The optional argument safety means the safety tier is expected; it errors out if the actual tier differs;
+ * an optional model_id may follow (the safety model's reserved workspace, default 0).
  */
 static int cmd_stubborn(int argc, char **argv) {
     if (argc < 4 || argc > 6) return 2;
@@ -378,7 +378,7 @@ static int cmd_stubborn(int argc, char **argv) {
     printf("[stubborn %d] tier=%u holds %zu MiB for %d s, ignoring pressure\n", (int)getpid(), tier,
            aimem_arena_size(a) >> 20, secs);
     fflush(stdout);
-    /* 只睡眠：不调用驱动，不轮询回收脉冲。sleep 被信号提前打断时继续睡满剩余时间 */
+    /* Just sleep: no driver calls, no reclaim-pulse polling. If sleep is interrupted early by a signal, keep sleeping for the remaining time */
     unsigned left = (unsigned)secs;
     while (left > 0) left = sleep(left);
     aimem_close(s);
