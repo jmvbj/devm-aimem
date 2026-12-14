@@ -26,7 +26,7 @@ building [`devm-aimem`](README.md) and measured on a real QNX 8.0 target.
 | 10 | typed memory and PCI BAR memory; who may revoke |
 | 11 | put a client thread on a CPU budget |
 | 12 | hand out read-only memory without handles (enhanced mmap), and why not for revocable memory |
-| 13 | 驱动被 `kill -9` 并重启之后：持有日志、身份核对、结束进程，以及实际遇到的三个坑 |
+| 13 | after the driver is `kill -9`ed and restarted: the holdings journal, identity checks, terminating a process, and three pitfalls we actually hit |
 
 ---
 
@@ -380,54 +380,66 @@ enforces no policy here, the handler must check every request itself.
 
 ## Step 13: after a driver restart, find out who still holds old memory
 
-问题：创建者退出后没人能 `shm_revoke()`（坑 8），所以重启的驱动收不回旧内存。能做的是：记下谁持有、
-重启后只向内核核实、必要时结束持有进程。完整实现见 `src/journal.c`（日志格式，主机上可编译）、
-`src/recovery.c`（判定，无 QNX 调用）和 `src/devm_aimem.c` 的 `recovery_*` 函数。下面只列做法和实测数值，数值来自
-`docs/evidence/T22_run51.log`、`T23_run51.log`。
+The problem: after the creator exits, nobody can `shm_revoke()` (pitfall 8), so a restarted driver cannot reclaim old
+memory. What you can do: record who holds what, verify only against the kernel after a restart, and terminate the
+holding process if you must. The full implementation is in `src/journal.c` (the journal format, compiles on the host),
+`src/recovery.c` (the decisions, no QNX calls), and the `recovery_*` functions in `src/devm_aimem.c`. Below is only the
+approach and the measured numbers; the numbers come from `docs/evidence/T22_run51.log`, `T23_run51.log`.
 
-**记下持有。** 驱动在 `shm_open("/aimem_journal", O_CREAT | O_RDWR, 0600)` 出来的共享内存里写定长条目：
-pid、进程启动时间、层级、字节数、各块的 `st_dev/st_ino`。文件放两份副本，每份带 FNV-1a 校验，写入顺序固定
-（先让某份副本的 `valid=0`，写内容和校验，再置有效），这样写到一半被打断，也读不出半新半旧的条目。
+**Record the holdings.** In the shared memory from `shm_open("/aimem_journal", O_CREAT | O_RDWR, 0600)` the driver
+writes fixed-size entries: pid, process start time, tier, byte count, and each block's `st_dev/st_ino`. The file keeps
+two copies, each with an FNV-1a checksum, written in a fixed order (first set one copy's `valid=0`, write the contents
+and checksum, then mark it valid), so an interrupted half-write never reads back as a mixed old/new entry.
 
-**核实旧持有者，不信客户端。** 在 `/proc/<pid>/as` 上用 `devctl()`：
+**Verify old holders; do not trust the client.** Use `devctl()` on `/proc/<pid>/as`:
 
 ```c
 int fd = open("/proc/<pid>/as", O_RDONLY);
-devctl(fd, DCMD_PROC_INFO, &info, sizeof(info), NULL);        /* info.start_time：防 pid 被新进程复用 */
-devctl(fd, DCMD_PROC_MAPINFO, NULL, 0, &n);                    /* 先取映射条数 */
-devctl(fd, DCMD_PROC_MAPINFO, mi, cap * sizeof(*mi), &got);    /* mi[i].dev / mi[i].ino：映射的是哪个对象 */
+devctl(fd, DCMD_PROC_INFO, &info, sizeof(info), NULL);        /* info.start_time: guard against pid reuse */
+devctl(fd, DCMD_PROC_MAPINFO, NULL, 0, &n);                    /* first get the number of mappings */
+devctl(fd, DCMD_PROC_MAPINFO, mi, cap * sizeof(*mi), &got);    /* mi[i].dev / mi[i].ino: which object is mapped */
 ```
 
-进程启动时间与日志不一致，或进程不存在：清除条目，不发信号。一致且映射表里还有日志里的 `dev,ino`：它仍占着旧对象。
-结束进程前再核对一次身份；`kill(pid, SIGKILL)` 之后轮询 `/proc/<pid>/as` 直到 `ENOENT`，才清除条目。
-实测（T22，第 51 轮）：后台层的顽固持有者宽限期（2 s）后被结束，`background` 旧占用 25165824 → 0（其中包含配合型客户端的 8 MiB，
-它重连后旧映射解除，被清除而不是被结束）；安全层的顽固持有者 16 MiB 不被结束，只计账；驱动停机期间自己退出的持有者，
-身份核对为 `absent`，清除，没有对它发信号。
+If the process start time disagrees with the journal, or the process does not exist: clear the entry, send no signal.
+If it matches and the mapping table still contains the `dev,ino` from the journal: it still holds the old object.
+Re-verify identity once more before terminating; after `kill(pid, SIGKILL)`, poll `/proc/<pid>/as` until `ENOENT`, then
+clear the entry. Measured (T22, run 51): the stubborn background holder is terminated after the grace period (2 s),
+`background` old usage 25165824 -> 0 (which included a cooperating client's 8 MiB — after it reconnected its old mapping
+was released, so it was cleared, not terminated); the stubborn safety holder's 16 MiB is not terminated, only accounted;
+a holder that exited on its own while the driver was down checks out as `absent`, is cleared, and is never signalled.
 
-### 实际遇到的坑
+### Pitfalls we actually hit
 
-> **Pitfall 13：权重槽位按进程共用，不按连接。** 同一个进程可以对 `/dev/aimem` 打开多个连接，每个连接都可能"查找模型"
-> 并得到映射授权。日志里权重条目的槽位按（pid + 进程启动时间）分配，同一进程的多个连接共用一个槽位，
-> 用引用计数（`wproc[].refs`）记着有几个连接在用，最后一个连接关闭时才清除日志条目。权重槽位一共 64 个。
-> 如果每个连接各占一个槽位，同一进程反复连接会耗尽槽位；如果第一个连接关闭就清除，仍有映射的进程在日志里就消失了。
-> 这两点是从代码结构推出的原因，没有单独制造故障验证；实测支持的是：T21（一个连接重映射 200 次，5 个并发进程各 800 次查找）
-> 在第 51-55 轮全部通过，没有一次被拒绝。
+> **Pitfall 13: weight slots are shared per process, not per connection.** One process can open several connections to
+> `/dev/aimem`, and each connection may "look up a model" and get a mapping authorization. The journal's weight-entry
+> slots are allocated by (pid + process start time), so several connections of one process share a slot, with a
+> reference count (`wproc[].refs`) tracking how many connections use it; the journal entry is cleared only when the last
+> connection closes. There are 64 weight slots in total. If each connection took its own slot, a process reconnecting
+> repeatedly would exhaust the slots; if the first connection closing cleared the entry, a process that still has a
+> mapping would vanish from the journal. These two reasons are deduced from the code structure, not verified with a
+> separate fault; what the measurements support is that T21 (one connection remapping 200 times, 5 concurrent processes
+> doing 800 lookups each) passed every time in runs 51-55, never refused once.
 
-> **Pitfall 14：对象销毁后 `ino` 可以被新对象重用。** 判断"这个进程还占着旧对象"靠映射表里的 `(dev, ino)`。
-> 设计阶段的探针发现：对象销毁后，新对象可能拿到同一个 `ino`；同时存在的对象，`ino` 互不相同
-> （探针 `tests/probe_journal.c`，6 轮 V2c 通过：旧块与对照块的 `ino` 不同，见 `tests/e_probe_journal.log`）。
-> 重用本身没有单独保存日志，这一条以设计文档的记录为据。所以新驱动自己创建的对象（vault、arena 块、预建块、PCI BAR 块）
-> 都要在创建后 `fstat()` 登记 `(dev, ino)`，销毁时移除，判定时凡是这个集合里的对象，都不算"旧对象"
-> （`own_add`、`recovery_holds`）。否则新驱动的块恰好占了旧块的 `ino`，会让一个无辜的进程被当成旧持有者结束。
+> **Pitfall 14: after an object is destroyed, its `ino` can be reused by a new object.** Deciding "this process still
+> holds the old object" relies on the `(dev, ino)` in the mapping table. A design-stage probe found that after an object
+> is destroyed a new object may get the same `ino`, while objects that exist at the same time have distinct `ino`s (probe
+> `tests/probe_journal.c`, 6 runs of V2c pass: the old block and the control block have different `ino`s, see
+> `tests/e_probe_journal.log`). The reuse itself was not separately journaled; this point rests on the design-document
+> record. So every object the new driver creates (vault, arena blocks, pre-built blocks, PCI BAR blocks) is `fstat()`ed
+> at creation to register its `(dev, ino)` and removed on destruction, and anything in that set is not counted as an
+> "old object" during the decision (`own_add`, `recovery_holds`). Otherwise, if the new driver's block happened to take
+> an old block's `ino`, an innocent process would be treated as an old holder and terminated.
 
-> **Pitfall 15：在 QNX 目标机上用 `slay -f` 清理进程时，ssh 会话被一起结束。** 这是验收过程中现场遇到的现象。
-> `verify_evidence.sh` 的 `stop_all` 用 `slay -9 -f aimem_demo ...` 和 `slay -f devm-aimem`。
-> 本次最终验收时的做法是：脚本放在文件里，用 `ssh ... 'sh -s' < 脚本` 送上目标机，真正的长任务用
-> `nohup sh /data/verify_evidence.sh <轮次> > 输出文件 2>&1 < /dev/null &` 放到后台，ssh 命令行里不出现要清理的进程名；
-> 这样做之后，五轮验收（每轮内部都会多次 `slay -9 -f`）没有一次断开会话。
-> 机理没有确认：事后我们在目标机上试过，ssh 命令字符串里带一个不存在的名字，再 `slay -f` 这个名字，会话没有被结束
-> （一次是在命令里直接 `slay -f zzmarkerq`，一次是后台 `sh -c 'sleep 20; echo zzmarkerq'` 后再 `slay -f zzmarkerq`），所以没能复现。
-> 能确定的只有：上面这种送脚本、放后台的方式，在本次五轮验收里没有出事。
+> **Pitfall 15: using `slay -f` to clean up processes on a QNX target can also end the ssh session.** This showed up
+> during acceptance. `verify_evidence.sh`'s `stop_all` uses `slay -9 -f aimem_demo ...` and `slay -f devm-aimem`. The
+> approach in the final acceptance was: put the script in a file, send it to the target with `ssh ... 'sh -s' < script`,
+> run the real long task in the background with `nohup sh /data/verify_evidence.sh <run> > outfile 2>&1 < /dev/null &`,
+> and keep the names to be cleaned off the ssh command line; with that, the five acceptance runs (each of which runs
+> `slay -9 -f` several times internally) never dropped the session once. The mechanism is not confirmed: afterwards we
+> tried, on the target, putting a non-existent name in the ssh command string and `slay -f`-ing that name, and the
+> session was not ended (once with `slay -f zzmarkerq` directly in the command, once with a background
+> `sh -c 'sleep 20; echo zzmarkerq'` then `slay -f zzmarkerq`), so we could not reproduce it. All we can state is that
+> the send-a-script, background-the-task approach above did not misbehave in these five runs.
 
 ---
 
@@ -459,6 +471,6 @@ devctl(fd, DCMD_PROC_MAPINFO, mi, cap * sizeof(*mi), &got);    /* mi[i].dev / mi
 | `_IO_MMAP` policy sees every client as pid 1 | use `msg->i.info.pid`, not `ctp->info.pid` |
 | a revoked client still has a mapping served by `_IO_MMAP` | mapping was built after the revoke; use handles for revocable memory |
 | `shm_create_handle` -> `EAGAIN` with few live objects | unused handles of closed objects keep their slots; revoke before close |
-| 重启后一个无辜进程被当成旧持有者 | 新对象重用了旧对象的 `ino`；登记自己创建的对象的 `(dev, ino)`，判定时排除 |
-| 同一进程的日志条目提前消失或槽位耗尽 | 权重槽位要按进程共用并计引用，不能按连接分配 |
-| 在目标机上跑清理脚本时 ssh 断开 | `slay -f` 与会话的关系没确认；把脚本放文件里送上去，长任务 `nohup` 放后台，输出写文件 |
+| an innocent process treated as an old holder after restart | a new object reused an old object's `ino`; register the `(dev, ino)` of objects you create and exclude them in the decision |
+| a process's journal entry vanishes early, or slots run out | weight slots must be shared per process and reference-counted, not allocated per connection |
+| ssh drops while running a cleanup script on the target | the relation between `slay -f` and the session is unconfirmed; send the script as a file, background the long task with `nohup`, write output to a file |

@@ -38,57 +38,56 @@ failed in 2 of 3 runs, which is why the control group was added and T11 is now r
 
 ---
 
-## 附录：开发过程完整验证记录（原 README 结果段，归档）
 
-> 以下为重启恢复功能开发期间的逐轮实测记录，含 T24–T29、sanitizer、加固构建、3.7 缺陷修复、浸泡测试。
-> 主 README 只保留面向使用者的结论，完整过程留档于此。
+## Appendix: full development verification record
 
-## Results
+> This appendix is a per-run record kept during development of the restart-recovery feature: T24-T29, the
+> sanitizer and hardened builds, the 3.7 defect fix, and the soak tests. The main `README.md` keeps only the
+> user-facing conclusions; the complete detail lives here and in the per-run tables `RESULTS_run*.md` in this folder.
 
-### Acceptance suite
+The restart-recovery code (T22 and T23 included) was measured end to end:
 
-[`scripts/verify_evidence.sh`](scripts/verify_evidence.sh) has 23 pass/fail tests and one measurement (T11).
-T22 and T23 (restart recovery, below) were added with the restart-recovery feature; earlier evidence has 21 tests.
+* System-RAM backend, three consecutive runs: runs 51, 52, 53, each **23 passed / 0 failed**
+  ([`RESULTS_run51.md`](RESULTS_run51.md), [`RESULTS_run52.md`](RESULTS_run52.md), [`RESULTS_run53.md`](RESULTS_run53.md)).
+* Typed-memory backend (`/below4G`, `conf/aimem_tymem.conf`), one run: run 54, 23 passed / 0 failed.
+* PCI BAR backend (QEMU `ivshmem`, `conf/aimem_pcibar.conf`), one run: run 55, 23 passed / 0 failed.
+  Evidence for the two backends is in [`backends_restart/`](backends_restart/); the `arena backend:` line in each
+  driver log reads `system RAM`, `/below4G`, and `PCI 1af4:1110 BAR2 @0xf0000000` respectively.
+* These five runs ran back to back on the same QEMU guest; the binaries and the config files under `/data` were
+  checksum-compared (`cksum`) against the WSL build artifacts, one by one.
 
-**Restart-recovery code (T22 and T23 included), 全部实测：**
-* 系统内存后端连跑三轮：第 51、52、53 轮，每轮 **23 通过 / 0 失败**
-  ([`RESULTS_run51.md`](docs/evidence/RESULTS_run51.md)、[`RESULTS_run52.md`](docs/evidence/RESULTS_run52.md)、[`RESULTS_run53.md`](docs/evidence/RESULTS_run53.md))。
-* 类型化内存后端（`/below4G`，`conf/aimem_tymem.conf`）一轮：第 54 轮，23 通过 / 0 失败。
-* PCI BAR 后端（QEMU `ivshmem`，`conf/aimem_pcibar.conf`）一轮：第 55 轮，23 通过 / 0 失败。
-  两个后端的证据在 [`docs/evidence/backends_restart/`](docs/evidence/backends_restart/)；各轮驱动日志里的 `arena backend:` 行分别是
-  `system RAM`、`/below4G`、`PCI 1af4:1110 BAR2 @0xf0000000`。
-* 这五轮在同一台 QEMU 虚拟机上依次运行，二进制与 `/data` 下的配置文件和 WSL 构建产物逐个比对过校验和（`cksum`）。
-* **`jnl_refresh_header` 饱和修复后重新部署，第 56 轮（系统内存后端）23 通过 / 0 失败**
-  （[`RESULTS_run56.md`](docs/evidence/RESULTS_run56.md)，`devm-aimem` 的 `cksum` 与 WSL 构建产物一致）。
-  缺陷：`src/journal.c` 的 `jnl_refresh_header` 累加同层条目字节数时不饱和，伪造的巨大值会回绕
-  （同层 `2^63+5` 与 `2^63+7` 相加得 12），头部 `total_bytes` 被低估，破坏其中一个条目后 `unattributed` 随之被低估。
-  现改为饱和加法（与 `jnl_decode` 一致）。回归测试 `tests/pbt/test_journal_saturation.py`（固定反例 + 随机巨大值，`max_examples=300`）：
-  在旧代码上两个测试都失败，修复后通过。
-  `make host-logic`、`make -B all`、`make -B probes`（qcc）均退出码 0、零警告。
-  全部属性测试 `tests/pbt`（`.venv/bin/python -m pytest -q`）：**38 通过**，输出见 [`docs/evidence/pbt_run.log`](docs/evidence/pbt_run.log)。
-* **饱和修复之后，另外两个后端各重跑一遍全量（T00–T23）：** 类型化内存后端第 62 轮、PCI BAR 后端第 63 轮，**各 23 通过 / 0 失败**
-  （[`RESULTS_run62.md`](docs/evidence/RESULTS_run62.md)、[`RESULTS_run63.md`](docs/evidence/RESULTS_run63.md)；
-  驱动日志 `driver_run62.log` 的 `arena backend: /below4G`，`driver_run63.log` 的 `arena backend: PCI 1af4:1110 BAR2 @0xf0000000`）。
-  部署后 `devm-aimem` 等二进制、配置、脚本的 `cksum` 与 WSL 构建产物逐个一致（`scripts/deploy_to_vm.sh` 的输出，21 项全部 `OK`）。
-  每个后端接着在同一轮号下跑了 T24、T25 与 T26 补充项（结果见下方表格）。
-* **补测（不在 `verify_evidence.sh` 内，脚本在 `tests/`）：** T24、T25（日志槽位占满）、T26（虚拟机重启后日志），见下方表格与 Limits。
-* **主机侧 sanitizer：** 用 `gcc -fsanitize=address,undefined` 单独构建 `journal.c`、`recovery.c`（`make host-asan`，不影响既有目标），
-  经 `LD_PRELOAD=libasan` 加载，全部 38 个属性测试通过、无任何报告，输出见 [`docs/evidence/asan_pbt_run.log`](docs/evidence/asan_pbt_run.log)
-  （含一个故意越界读的阴性对照，确认 ASan 确实在监视）。脚本 `tests/run_asan_pbt.sh`。
-  覆盖范围有限：只有被测库内部的栈、全局与 `malloc` 访问会被检查；Python `ctypes` 在库外分配的结构体缓冲区没有红区，库对它们的越界访问不一定被发现。
+**A real bug the property tests found, and the fix.** `jnl_refresh_header` in `src/journal.c` summed same-tier entry
+byte counts without saturating, so a forged huge value could wrap (same tier `2^63+5` plus `2^63+7` gave 12), the
+header `total_bytes` was under-counted, and corrupting one entry then under-counted `unattributed`. It now uses
+saturating addition (like `jnl_decode`). Regression test `tests/pbt/test_journal_saturation.py` (a fixed
+counterexample plus random huge values, `max_examples=300`) fails on the old code and passes on the new.
+After the fix, run 56 (system RAM) was 23 passed / 0 failed ([`RESULTS_run56.md`](RESULTS_run56.md)); `make host-logic`,
+`make -B all`, and `make -B probes` (qcc) all exited 0 with zero warnings; and all property tests in `tests/pbt`
+(`.venv/bin/python -m pytest -q`) passed — **38 passed** ([`pbt_run.log`](pbt_run.log)). The other two backends were
+then re-run in full (T00-T23): typed memory run 62 and PCI BAR run 63, **each 23 passed / 0 failed**
+([`RESULTS_run62.md`](RESULTS_run62.md), [`RESULTS_run63.md`](RESULTS_run63.md)).
 
-**Before the restart-recovery feature** (code of that time): three consecutive runs passed **21/21 each**
-([`docs/evidence/RESULTS.md`](docs/evidence/RESULTS.md)), and the same code passed 21/21 with typed-memory blocks and with PCI BAR blocks
-([`docs/evidence/backends_abi3/`](docs/evidence/backends_abi3/), runs 46 and 47).
-A 30-minute randomized soak on that earlier code (1674 actions, driver restarted every 10 min, `kill -9` of clients, block-handle orphans)
-ended with 12 of 12 idle checks back at the idle state: no background memory, no arena, no held request,
-the same 15 driver fds, free memory within 2 MB of the start ([`tests/soak_30min_abi3/`](tests/soak_30min_abi3/)).
-**加入日志与恢复之后（含饱和修复）重跑了一次 30 分钟浸泡**：同一脚本 `soak.sh`，输出目录改为 `/data/soak_journal`，
-1664 次随机动作（第 566、1119 次动作后各重启一次驱动，对应第 10、20 分钟），12 次空闲检查全部通过
-（后台占用 0、arena 0、无挂起请求、驱动 fd 15 个、空闲内存与起始值（1784 MB）相差不超过 2 MB），监控 60 个样本，
-驱动 fd 峰值 47（负载期间）。证据：[`tests/soak_30min_journal/`](tests/soak_30min_journal/)。
-**限制：** 这次浸泡里驱动是 `slay`（SIGTERM）重启，且重启前客户端都已停止，三次启动都读到 0 条日志条目，
-所以没有在浸泡里走到"旧持有者恢复"路径；那条路径由 T22、T23、T25 单独覆盖。浸泡只做了一次，系统内存后端。
+**Host-side sanitizer.** `journal.c` and `recovery.c` were built separately with
+`gcc -fsanitize=address,undefined` (`make host-asan`), loaded via `LD_PRELOAD=libasan`; all 38 property tests passed
+with no reports ([`asan_pbt_run.log`](asan_pbt_run.log)), including a deliberate out-of-bounds-read negative control
+that confirms ASan is actually watching. Coverage is limited: only the library's own stack, globals, and `malloc`
+accesses are checked; the struct buffers that Python `ctypes` allocates outside the library have no redzones, so an
+out-of-bounds access into them is not guaranteed to be caught.
+
+**Before the restart-recovery feature** (the code of that time): three consecutive runs passed **21/21 each**, and the
+same code passed 21/21 with typed-memory blocks and with PCI BAR blocks ([`backends_abi3/`](backends_abi3/), runs 46 and
+47). A 30-minute randomized soak on that earlier code (1674 actions, driver restarted every 10 min, `kill -9` of
+clients, block-handle orphans) ended with 12 of 12 idle checks back at the idle state: no background memory, no arena,
+no held request, the same 15 driver fds, free memory within 2 MB of the start ([`../../tests/soak_30min_abi3/`](../../tests/soak_30min_abi3/)).
+
+**A 30-minute soak after adding journal and recovery (including the saturation fix).** Same `soak.sh`, output directory
+`/data/soak_journal`, 1664 random actions (the driver was restarted after actions 566 and 1119, i.e. at minutes 10 and
+20), 12 of 12 idle checks passed (background usage 0, arenas 0, no held request, 15 driver fds, free memory within 2 MB
+of the 1784 MB start), 60 monitor samples, driver fd peak 47 during load
+([`../../tests/soak_30min_journal/`](../../tests/soak_30min_journal/)). Limitation: in this soak the driver was
+restarted with `slay` (SIGTERM) and all clients had stopped first, so all three starts read 0 journal entries and the
+soak never exercised the old-holder recovery path; that path is covered separately by T22, T23, and T25. The soak was
+run once, on the system-RAM backend.
 
 | Test | What was shown | Evidence |
 |---|---|---|
@@ -110,18 +109,17 @@ the same 15 driver fds, free memory within 2 MB of the start ([`tests/soak_30min
 | T19 | invalid configuration: the driver refuses to start | `T19_run*.log` |
 | T20 | 16 MiB from the safety reservation: worst of 5 requests 0.4-0.6 ms per run (earlier runs); 0.3 / 0.9 / 1.3 ms (runs 51-53, RAM), 1.0 ms (run 54, typed memory), 0.6 ms (run 55, PCI BAR); all below the 5 ms limit | `T20_run*.log` |
 | T21 | hoarding: 4000 weight lookups never mapped, none refused; one connection remaps 200 times; 4800 unused block handles (driver limit 4096) returned on release; safety still served | `T21_run*.log` |
-| T22 | 驱动 `kill -9` 后重启：4 个旧持有者。顽固后台持有者（A，16 MiB）宽限期（2 s）后被 `SIGKILL`，`legacy_bg` 25165824 → 0；顽固安全层持有者（B，16 MiB）不被结束，`legacy_safety`=16777216，退出后回 0；配合型 `d8_client`（C）未被结束，重连并建立新 arena；驱动停机期间自行退出的后台持有者（E）身份核对为 `absent`，被清除，没有对它发信号。安全层复查记录 5 条，相邻间隔在 1000-1003 ms 之间（五轮合计范围） | `T22_run*.log`、`T22_slog_run*.log` |
-| T23 | 日志被破坏后重启，三种破坏各自独立：只破坏副本 A 的条目，账目不变（`legacy_safety`=16777216，`unattributed`=0）；同一条目两份都破坏，`unattributed`=16777216=`journal_poke` 报告的字节数，root `clear-unattributed` 后回 0；两份头部都破坏，`journal_lost` +1，级别 `critical` 且带 `(unacked)`，root `ack` 后恢复 `normal`。uid 1001 执行 `ack`、`clear-unattributed` 均得 `EACCES`，状态不变 | `T23_run*.log` |
-| T24 | 权重日志槽位（64 个）占满：同时 66 个进程映射权重，**64 个成功、2 个得 `EAGAIN`**，驱动各写一条 `JOURNAL: no free weights slot` 审计；持有者退出后新进程映射成功（槽位归还）。同一脚本的 arena 段想同时开 130 个 arena，只有 64 个成功，其余 `ENOSPC`，没有 JOURNAL 审计：限制来自驱动 arena 表（`AIMEM_MAX_ARENAS`=64），不是日志，所以同一代内 arena 日志槽位（128）用不满 | `T24_run57.log`、`T24_driver_*_run57.log`、`T24_summary_run57.out`，脚本 `tests/t24_slots.sh` |
-| T25 | arena 日志槽位占满：旧代条目也占槽位，安全层持有者不会被结束，因此用三代驱动累计。第 1 代 64 个安全层持有者，`kill -9` 驱动；第 2 代读回 64 条（`legacy_safety`=128 MiB），再建 64 个，再 `kill -9`；第 3 代读回 **128 条**（`legacy_safety`=256 MiB，`holders`=128）。此时后台层与安全层新建 arena 都得 **`EAGAIN`**，各写一条 `JOURNAL: no free arena slot` 审计；权重映射不受影响（权重槽位独立）。结束一个旧持有者后 `cleared`=1，新建 arena 成功 | `T25_run58.log`、`T25_driver_G*_run58.log`、`T25_summary_run58.out`，脚本 `tests/t25_arena_slots.sh` |
-| T24/T25 其他后端 | 类型化内存（第 62 轮）：与系统内存一致，权重槽位 64 成功 / 2 个 `EAGAIN` / 审计 2 条；同代 arena 64 成功、其余 `ENOSPC`、无 JOURNAL 审计；T25 第 3 代读回 128 条（`legacy_safety`=268435456），新建 arena 得 `EAGAIN`，审计 2 条，结束一个旧持有者后新建成功。**PCI BAR（第 63 轮）：** 权重槽位部分相同（64 / 2 / 2 条审计）；arena 槽位**没有占满**：该配置下 BAR 池为 64 个 2 MiB 块，T24 同时开 130 个后台 arena 只建成 48 个（其余 82 个 `ENOMEM`，没有逐项核对 16 个块的去向），T25 第 1 代 64 个安全层持有者建成 56 个，重启后读回 56 条、`legacy_safety`=117440512，池已无剩余，第 2、3 代新建 arena 全部得 `ENOMEM`，没有 `no free arena slot` 审计。结束一个旧持有者后新建成功。结论：PCI BAR 后端下 arena 日志槽位（128）达不到，先被池容量限制；这条路径只在前两个后端覆盖 | `T24_run62.log`、`T25_run62.log`、`T24_run63.log`、`T25_run63.log` 及各自的 `*_summary_*.out` |
-| T26 | 虚拟机重启后的日志。**根因已查清：** 之前用的 `shutdown -b` 在 QNX 里是"关机但不重启"（`use shutdown`：`-b Shut down but do not reboot`），客户机停在空闲，QEMU 没有复位，宿主侧 ssh 表现为 `Connection timed out during banner exchange`；之前"到达 Startup complete"的判断是误读。不带 `-b` 的 `shutdown` 才重启。**重启实测（第 61 轮，系统内存后端）：** 驱动运行中有后台持有者（8 MiB）与安全层持有者（16 MiB）时直接 `shutdown` 重启，QEMU 复位计数 32 → 40，重启后 `/dev/shmem` 里没有 `aimem_journal`，旧持有者进程不在，`/data` 标记文件保留，驱动启动报 `journal: created new`，`holders`=0，账目为 0。仅 `kill -9` 驱动（不重启）则日志文件保留（`cksum` 前后一致，221328 字节），重启驱动读回 2 条。类型化内存（第 62 轮）与 PCI BAR（第 63 轮）两个后端结果一致 | `T26c_run61.log`、`T26c_run62.log`、`T26c_run63.log`，脚本 `tests/t26c_reboot.sh`；早先 `T26_run59.log`、`T26_run60.log`、`T26_coldboot_run60.log`（这几次的 `shutdown -b` 并未重启） |
-| T27 | 映射表读失败（故障注入）。`devm-aimem-fi`（`-DAIMEM_FAULT_INJECT`）+ `AIMEM_TEST_MAPFAIL=<pid>`，第 68 轮 3/3：后台层持有者宽限期后被结束，审计 `decision=KILL ... maps=error`；安全层持有者 `decision=KEEP ... maps=error`，进程存活，6 条审计全是 KEEP；对照（默认构建带同样变量）变量被忽略，`maps=holds`，驱动日志无 `FAULT-INJECT`。第 67 轮是第一次运行，B 段判定为失败：脚本用 `slay devm-aimem` 没有结束注入版驱动（进程名不同），且注入提示行被 stdout 刷新截断；两处已修正，证据保留。 | `T27_run68.log`、`T27_driver_*_run68.log`（第 67 轮：`T27_run67.log`，已作废） |
-| T28 | **PCI BAR 后端驱动 `kill -9` 重启后的块重叠：第 64、65 轮发现缺陷，已修复。** 修复前：重启后新安全层持有者 N1 的 4 个块与仍存活的旧安全层持有者 S1 物理地址完全相同（`dev:ino` 不同），S1 读到 N1 的数据，且在新驱动启动时被清零。修复（日志条目记录 BAR 块序号 `blockmap`，重启后隔离存活旧持有者的块，`JNL_VERSION`=2）后第 75 轮 VERDICT=PASS：相交块 0、S1 数据完整、S1 结束后其 4 块清零放回池；第 88 轮 UBSan 版驱动同样 PASS。第 73、74 轮 FAIL 是脚本采样时机问题。详见 `docs/FIX_3_7_REPORT.md`、`docs/FAILURE_MODEL.md` 3.7 | `T28_run64/65.log`（修复前）、`T28_run75.log`、`T28_run88.log`、`T28_driver_*` |
-| 3.7 修复后三后端回归 | 第 76/77/78 轮（系统内存 / `/below4G` / PCI BAR）：T00–T23 各 **23/23**；T24、T25 与修复前数值相同（PCI BAR：T24 A 段 48/82，T25 g1=56 g2=0，池容量先于槽位）；T27 三后端 a=1 b=1 d=1；T26c 第 79/80/81 轮三后端结果与修复前一致 | `RESULTS_run76/77/78.md`、`T24/T25/T27_run76–78.log`、`T26c_run79/80/81.log` |
-| T26d | PCI BAR 后端整机重启（第 83 轮 `scripts/qnx_vm_reboot.sh`；第 84 轮监视器 `system_reset` 对照）：重启后日志与旧持有者都不在，新驱动 `0 blocks quarantined ... 48 zeroed and free`，账目 0，新 arena 可建。`ivshmem` 内容：硬复位后完整保留（非零页 14336 → 14336，驱动启动后清零到 8192）；`shutdown` 重启时持有者的 24 MiB 已在关机流程中被驱动释放清零（14336 → 8192）。详见 `docs/FAILURE_MODEL.md` 3.5 | `T26d_run83.log`、`T26d_run84.log`，脚本 `tests/t26d_pcibar_reboot.sh` |
-| T29 | 旧版（`JNL_VERSION`=1，221328 字节）日志文件：第 82 轮 2/2，驱动按大小判定为格式变化，重建为 224400 字节，`journal_lost=1(unacked)`，再次重启不重复累加；旧条目不读回。由真正的旧版驱动写出的带条目文件**未测** | `T29_run82.log`，脚本 `tests/t29_old_journal.sh` |
-| 驱动本体 sanitizer | 虚拟机 4096 MiB（`QNX_VM_MEM=4096 scripts/qnx_vm_start.sh`）。ASan 版（`make devm-aimem-san`）在第一次访问 `/dev/aimem` 时 ASan 运行库自身 SIGSEGV（`__asan::GetCurrentThread`），不含驱动代码的最小资源管理器同样复现，**阻塞，未跑成测试**。UBSan 版（`make devm-aimem-ubsan`）：T00–T23 PCI BAR 23/23、系统内存 23/23、T28 PASS，`runtime error` 0 条 | `san_driver_run85.log`、`build_devm_san_run85.log`、`build_devm_ubsan_run86.log`、`RESULTS_run86/87.md`、`T28_run88.log` |
-| 加固构建回归 | `make hardened` 构建的驱动换入 `/data/devm-aimem` 后：第 66 轮 T00–T23 **23/23**，T24（W 64/2/2，A 64/66/0）、T25（64/64/审计 2/复用 1）、T26c 通过。默认构建（第 69 轮）同样 23/23，T24、T25 结果相同。 | `RESULTS_run66.md`、`RESULTS_run69.md`、`T24_summary_run66/69.out`、`T25_summary_run66/69.out`、`T26c_run66.log`、`build_hardening_run64.log`、`build_compare_run64.log` |
-| T11 | 1 kHz control loop under memory contention: **measured**, see below | `T11_run*.log` |
-
+| T22 | driver `kill -9` then restart, 4 old holders: a stubborn background holder (A, 16 MiB) is `SIGKILL`ed after the grace period (2 s), `legacy_bg` 25165824 -> 0; a stubborn safety holder (B, 16 MiB) is not terminated, `legacy_safety`=16777216, back to 0 after it exits; a cooperating `d8_client` (C) is left alone, reconnects and builds a new arena; a background holder (E) that exited while the driver was down checks out as `absent`, is cleared, and is never signalled. 5 safety-tier recheck records, adjacent interval 1000-1003 ms (range over five runs) | `T22_run*.log`, `T22_slog_run*.log` |
+| T23 | restart after a corrupted journal, three independent cases: corrupt only copy A of an entry, accounting unchanged (`legacy_safety`=16777216, `unattributed`=0); corrupt the same entry in both copies, `unattributed`=16777216 = the byte count `journal_poke` reported, back to 0 after root runs `clear-unattributed`; corrupt both headers, `journal_lost` +1, level `critical` with `(unacked)`, back to `normal` after root runs `ack`. uid 1001 running `ack` or `clear-unattributed` gets `EACCES`, state unchanged | `T23_run*.log` |
+| T24 | weight journal slots (64) filled: 66 processes map weights at once, **64 succeed, 2 get `EAGAIN`**, the driver writes one `JOURNAL: no free weights slot` audit each; after a holder exits a new process maps successfully (slot returned). The same script's arena stage opens 130 arenas at once, only 64 succeed, the rest `ENOSPC`, no JOURNAL audit: the limit is the driver's arena table (`AIMEM_MAX_ARENAS`=64), not the journal, so the 128 arena journal slots cannot be filled within one generation | `T24_run57.log`, `T24_driver_*_run57.log`, `T24_summary_run57.out`, script `tests/t24_slots.sh` |
+| T25 | arena journal slots filled: old-generation entries also occupy slots, and safety holders are not terminated, so three driver generations accumulate. Generation 1: 64 safety holders, `kill -9` the driver; generation 2: reads back 64 entries (`legacy_safety`=128 MiB), builds 64 more, `kill -9` again; generation 3: reads back **128 entries** (`legacy_safety`=256 MiB, `holders`=128). Now a new arena in either tier gets **`EAGAIN`**, each with one `JOURNAL: no free arena slot` audit; weight mapping is unaffected (weight slots are separate). After terminating one old holder, `cleared`=1 and a new arena succeeds | `T25_run58.log`, `T25_driver_G*_run58.log`, `T25_summary_run58.out`, script `tests/t25_arena_slots.sh` |
+| T24/T25 other backends | Typed memory (run 62): same as system RAM — weight slots 64 succeed / 2 `EAGAIN` / 2 audits; same-generation arenas 64 succeed, rest `ENOSPC`, no JOURNAL audit; T25 generation 3 reads back 128 entries (`legacy_safety`=268435456), a new arena gets `EAGAIN`, 2 audits, and after terminating one old holder a new arena succeeds. **PCI BAR (run 63):** weight slots behave the same (64 / 2 / 2 audits); arena slots are **never filled**: in this config the BAR pool is 64 blocks of 2 MiB, T24's 130 concurrent background arenas build only 48 (the other 82 `ENOMEM`, the fate of the 16 blocks not itemized), and T25 generation 1's 64 safety holders build only 56, which on restart read back 56 entries, `legacy_safety`=117440512, with the pool now empty, so generations 2 and 3 get `ENOMEM` on every new arena and no `no free arena slot` audit. After terminating one old holder a new arena succeeds. Conclusion: on the PCI BAR backend the 128 arena journal slots are unreachable — pool capacity is the limit first; that path is only covered on the first two backends | `T24_run62.log`, `T25_run62.log`, `T24_run63.log`, `T25_run63.log` and their `*_summary_*.out` |
+| T26 | journal across a VM reboot. **Root cause found:** the earlier `shutdown -b` is "shut down but do not reboot" on QNX (`use shutdown`: `-b Shut down but do not reboot`), so the guest sat idle, QEMU never reset, and the host saw ssh `Connection timed out during banner exchange`; the earlier "reached Startup complete" reading was a misread. A plain `shutdown` (no `-b`) reboots. **Reboot measured (run 61, system RAM):** with a background holder (8 MiB) and a safety holder (16 MiB) live, a plain `shutdown` reboot raised the QEMU reset count 32 -> 40; after reboot there is no `aimem_journal` under `/dev/shmem`, the old holder processes are gone, the `/data` marker files remain, the driver reports `journal: created new`, `holders`=0, accounts 0. A `kill -9` of the driver alone (no reboot) keeps the journal file (`cksum` identical before/after, 221328 bytes), and restarting the driver reads back 2 entries. Typed memory (run 62) and PCI BAR (run 63) give the same result | `T26c_run61.log`, `T26c_run62.log`, `T26c_run63.log`, script `tests/t26c_reboot.sh`; earlier `T26_run59.log`, `T26_run60.log`, `T26_coldboot_run60.log` (those `shutdown -b` runs did not reboot) |
+| T27 | mapping-table read failure (fault injection). `devm-aimem-fi` (`-DAIMEM_FAULT_INJECT`) + `AIMEM_TEST_MAPFAIL=<pid>`, run 68, 3/3: the background holder is terminated after the grace period, audit `decision=KILL ... maps=error`; the safety holder `decision=KEEP ... maps=error`, process alive, all 6 audits are KEEP; the control (default build with the same variable) ignores it, `maps=holds`, no `FAULT-INJECT` in the driver log. Run 67 was the first attempt and its B stage was judged FAIL: the script's `slay devm-aimem` did not stop the injection driver (different process name), and the injection hint line was truncated by stdout flushing; both were fixed, the evidence is kept | `T27_run68.log`, `T27_driver_*_run68.log` (run 67: `T27_run67.log`, superseded) |
+| T28 | **PCI BAR backend block overlap after a driver `kill -9` restart: a defect found in runs 64/65, fixed.** Before the fix: after restart the 4 blocks of a new safety holder N1 had the exact same physical addresses as the still-live old safety holder S1 (different `dev:ino`), S1 read N1's data, and the blocks were zeroed at new-driver start. After the fix (journal entries record the BAR block indices `blockmap`, and on restart the live old holder's blocks are quarantined, `JNL_VERSION`=2), run 75 VERDICT=PASS: 0 intersecting blocks, S1 data intact, S1's 4 blocks zeroed and returned to the pool after it exits; run 88 with the UBSan driver also PASS. Runs 73/74 FAIL were a script sampling-timing issue. See `docs/FIX_3_7_REPORT.md`, `docs/FAILURE_MODEL.md` 3.7 | `T28_run64/65.log` (pre-fix), `T28_run75.log`, `T28_run88.log`, `T28_driver_*` |
+| 3.7 post-fix three-backend regression | runs 76/77/78 (system RAM / `/below4G` / PCI BAR): T00-T23 each **23/23**; T24, T25 match the pre-fix numbers (PCI BAR: T24 A stage 48/82, T25 g1=56 g2=0, pool capacity before slots); T27 all three backends a=1 b=1 d=1; T26c runs 79/80/81 match the pre-fix result on all three backends | `RESULTS_run76/77/78.md`, `T24/T25/T27_run76-78.log`, `T26c_run79/80/81.log` |
+| T26d | PCI BAR whole-machine reboot (run 83 `scripts/qnx_vm_reboot.sh`; run 84 monitor `system_reset` control): after reboot neither the journal nor the old holders remain, the new driver reports `0 blocks quarantined ... 48 zeroed and free`, accounts 0, a new arena can be built. `ivshmem` contents: fully preserved across a hard reset (non-zero pages 14336 -> 14336, zeroed to 8192 after driver start); on a `shutdown` reboot the holder's 24 MiB was already released and zeroed by the driver during shutdown (14336 -> 8192). See `docs/FAILURE_MODEL.md` 3.5 | `T26d_run83.log`, `T26d_run84.log`, script `tests/t26d_pcibar_reboot.sh` |
+| T29 | old-format (`JNL_VERSION`=1, 221328 bytes) journal file: run 82, 2/2, the driver detects a format change by size, rebuilds it as 224400 bytes, `journal_lost=1(unacked)`, and a second restart does not re-increment; old entries are not read back. A file with entries written by a genuine older driver is **not tested** | `T29_run82.log`, script `tests/t29_old_journal.sh` |
+| Driver-under-sanitizer | guest at 4096 MiB (`QNX_VM_MEM=4096 scripts/qnx_vm_start.sh`). The ASan driver (`make devm-aimem-san`) SIGSEGVs in the ASan runtime itself (`__asan::GetCurrentThread`) on the first `/dev/aimem` access; a minimal resource manager with none of our code reproduces it, so this is **blocked — the test did not run**. The UBSan driver (`make devm-aimem-ubsan`): T00-T23 PCI BAR 23/23, system RAM 23/23, T28 PASS, 0 `runtime error` lines | `san_driver_run85.log`, `build_devm_san_run85.log`, `build_devm_ubsan_run86.log`, `RESULTS_run86/87.md`, `T28_run88.log` |
+| Hardened-build regression | with the `make hardened` driver swapped into `/data/devm-aimem`: run 66 T00-T23 **23/23**, T24 (W 64/2/2, A 64/66/0), T25 (64/64/2 audits/1 reuse), T26c pass. The default build (run 69) is also 23/23 with the same T24, T25 numbers | `RESULTS_run66.md`, `RESULTS_run69.md`, `T24_summary_run66/69.out`, `T25_summary_run66/69.out`, `T26c_run66.log`, `build_hardening_run64.log`, `build_compare_run64.log` |
+| T11 | 1 kHz control loop under memory contention: **measured**, see README | `T11_run*.log` |
