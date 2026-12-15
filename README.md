@@ -1,6 +1,37 @@
 
+<div align="center">
+
 # devm-aimem — memory governance for on-device AI on QNX 8.0
 
+**Tiered memory budgets, revocable KV-cache blocks, and a sealed read-only weight vault for on-device AI on QNX 8.0.**
+
+[![Platform](https://img.shields.io/badge/platform-QNX%208.0-00A6D6)](https://blackberry.qnx.com/)
+[![Language](https://img.shields.io/badge/language-C%20%28gnu11%29-555555)](src/)
+[![Build](https://img.shields.io/badge/build-zero--warning-success)](Makefile)
+[![Acceptance](https://img.shields.io/badge/acceptance-23%2F23%20%C3%97%203%20backends-success)](docs/evidence/RESULTS.md)
+[![Property tests](https://img.shields.io/badge/property%20tests-38%20passed-success)](tests/pbt/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
+QNX Everywhere Hackathon 2026 · Category: **Low-level Software**
+
+</div>
+
+---
+
+## Table of contents
+
+- [The problem](#the-problem)
+- [What it does](#what-it-does)
+- [How we got here, and what we contribute to QNX](#how-we-got-here-and-what-we-contribute-to-qnx)
+- [Results](#results)
+- [Quick start](#quick-start)
+- [QNX-specific technology map](#qnx-specific-technology-map)
+- [Limits](#limits)
+- [Repository layout](#repository-layout)
+
+Deep dives: [CODELAB.md](CODELAB.md) · [docs/PRIOR_ART.md](docs/PRIOR_ART.md) · [docs/FAILURE_MODEL.md](docs/FAILURE_MODEL.md) · [docs/evidence/RESULTS.md](docs/evidence/RESULTS.md)
+
+---
 
 **A QNX 8.0 kernel-level driver built for one job: governing memory among on-device AI models.**
 General-purpose allocators treat every buffer alike. `devm-aimem` is shaped around how AI models
