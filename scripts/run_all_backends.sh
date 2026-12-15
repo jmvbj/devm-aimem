@@ -1,7 +1,7 @@
 #!/bin/sh
-# 在客户机上依次对三个后端运行全量验证（verify_evidence T00-T23、T24、T25）与补测（T27、T28、T29、T30），供后台运行并轮询。
-# 用法: nohup sh /data/run_all_backends.sh <系统内存run号> <typed-memory run号> <PCI BAR run号> > /data/all_backends.out 2>&1 &
-# 每个后端的 run 号各自独立；T26c 需要重启客户机，由宿主侧 tests/t26c_reboot.sh 另行运行。
+# On the guest, run the full verification (verify_evidence T00-T23, T24, T25) and extra tests (T27, T28, T29, T30) for the three backends in turn, for background use with polling.
+# Usage: nohup sh /data/run_all_backends.sh <system-RAM run#> <typed-memory run#> <PCI BAR run#> > /data/all_backends.out 2>&1 &
+# Each backend's run number is independent; T26c needs a guest reboot and is run separately by host-side tests/t26c_reboot.sh.
 R1=${1:?need sysmem run}
 R2=${2:?need tymem run}
 R3=${3:?need pcibar run}

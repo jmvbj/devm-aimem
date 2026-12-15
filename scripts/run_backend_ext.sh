@@ -1,8 +1,8 @@
 #!/bin/sh
-# 在客户机上对一个后端依次运行补测 T27、T28（仅 PCI BAR）、T29、T30（系统内存与 PCI BAR），供后台运行并轮询。
-# T26c 需要宿主侧监视器与客户机重启，不在此脚本内，由 tests/t26c_reboot.sh 在 WSL 上运行。
-# 用法: sh /data/run_backend_ext.sh <run号> <主配置> <槽位配置> <后端: sysmem|tymem|pcibar>
-#   T27/T29 用主配置；T28/T30 用槽位配置（与 T24/T25 一致）。T30 在 tymem 后端不适用，跳过。
+# On the guest, run the extra tests T27, T28 (PCI BAR only), T29, T30 (system RAM and PCI BAR) for one backend in turn, for background use with polling.
+# T26c needs the host-side monitor and a guest reboot and is not in this script; run it with tests/t26c_reboot.sh on WSL.
+# Usage: sh /data/run_backend_ext.sh <run#> <main config> <slots config> <backend: sysmem|tymem|pcibar>
+#   T27/T29 use the main config; T28/T30 use the slots config (same as T24/T25). T30 does not apply to the tymem backend and is skipped.
 RUN=${1:?need run}
 CONF=${2:?need conf}
 SLOTS=${3:?need slots conf}

@@ -1,25 +1,25 @@
-"""Feature: aimem-restart-reclaim, Property 4: 单份副本损坏不影响结果
-对任意合法日志状态，只破坏其中一份副本（条目：翻转字节/清零/改 crc/覆盖 valid；头部：同样手段），
-另一份保持完好时，jnl_decode 的结果（条目、legacy、unattributed、ncorrupt=0、header_ok）
-与未破坏时完全相同。
+"""Feature: aimem-restart-reclaim, Property 4: corrupting one copy does not affect the result
+For any valid journal state, corrupt only one copy (entry: flip a byte / zero / change crc / overwrite valid; header: the same methods),
+with the other copy intact; jnl_decode's result (entries, legacy, unattributed, ncorrupt=0, header_ok)
+is identical to the uncorrupted result.
 **Validates: Requirements 2.5**
 
-说明：只破坏"有有效条目的槽位"。若破坏空槽的一份副本，则该槽一份全零、一份非零，
-按 jnl_decode 的语义会计为 ncorrupt（属于需求 2.6 的范畴，不在本性质内）。
+Note: corrupt only "slots with a valid entry". Corrupting one copy of an empty slot leaves one all-zero and one non-zero copy,
+which jnl_decode counts as ncorrupt (that falls under requirement 2.6, not this property).
 """
 from hypothesis import given, settings, strategies as st
 import aimem_logic as L
 
-# 破坏手段
+# corruption methods
 MODES = ["flip", "zero_all", "bad_crc", "bad_valid", "zero_valid"]
 mode_st = st.sampled_from(MODES)
 
 
 def _damage(buf, base, size, crc_off, valid_off, mode, off, xor, rnd):
-    """在 buf[base:base+size] 区域内按 mode 破坏；保证区域内容确实发生变化。"""
+    """corrupt within buf[base:base+size] by `mode`; ensure the region actually changes."""
     before = bytes(buf[base:base + size])
     if mode == "flip":
-        buf[base + off % size] ^= xor            # xor 取 1..255，必然改变
+        buf[base + off % size] ^= xor            # xor in 1..255, so it definitely changes
     elif mode == "zero_all":
         buf[base:base + size] = bytes(size)
     elif mode == "bad_crc":
@@ -60,7 +60,7 @@ _HDR_CRC_OFF = L.SIZEOF_HEADER - 8
     data=st.data(),
 )
 def test_entry_single_copy_damage(state, ua, plan, data):
-    """每个条目各自只破坏 A 或 B 之一（可混合，但同一槽位绝不两份都坏），结果不变。"""
+    """each entry corrupts only A or B (a mix is allowed, but never both copies of one slot); the result is unchanged."""
     f = L.build_file(state, ua)
     ref = L.decode(f)
     buf = L.file_bytes(f)
@@ -81,11 +81,11 @@ def test_entry_single_copy_damage(state, ua, plan, data):
     rnd=_rnd,
 )
 def test_header_single_copy_damage(state, ua, copy, mode, off, xor, rnd):
-    """只破坏一份头部，另一份头部与全部条目完好，结果不变。"""
+    """corrupt only one header, with the other header and all entries intact; the result is unchanged."""
     f = L.build_file(state, ua)
     ref = L.decode(f)
     buf = L.file_bytes(f)
-    # 头部 valid 对应首字段 magic（偏移 0），用于 bad_valid/zero_valid 破坏魔数
+    # the header's 'valid' is the first field magic (offset 0), used by bad_valid/zero_valid to corrupt the magic
     _damage(buf, L.header_offset(copy), L.SIZEOF_HEADER, _HDR_CRC_OFF, 0, mode, off, xor, rnd)
     _same(ref, L.decode(L.file_from_bytes(buf)))
 
@@ -99,7 +99,7 @@ def test_header_single_copy_damage(state, ua, copy, mode, off, xor, rnd):
     seed=st.randoms(use_true_random=False),
 )
 def test_whole_copy_damage(state, ua, copy, mode, seed):
-    """同一份副本的头部与全部有条目槽位同时被破坏，另一份完好，结果不变。"""
+    """corrupt one copys header and all its entry-bearing slots together, with the other copy intact; the result is unchanged."""
     f = L.build_file(state, ua)
     ref = L.decode(f)
     buf = L.file_bytes(f)

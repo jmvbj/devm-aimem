@@ -249,14 +249,14 @@ if has "mapped 'calib' 200 of 200" $L && [ "$(grep -c '800 lookups granted, 0 re
    has "tier=1 granted 16 MiB" $L && has "calib mapped RO" $L; then
     rec T21 "200 remaps on one connection; 4000 weight lookups never mapped, none refused; 4800 unused block handles (limit 4096) returned on release; safety served" PASS "$(basename $L)"
 else rec T21 "hoarding" FAIL "$(basename $L)"; fi
-# ---------------------------------------------------------------- T22 驱动 kill -9 并重启后的旧持有者恢复
-# 四个持有者：A 顽固后台（应被结束）、B 顽固安全层（不得被结束，只记账）、C d8_client 配合者（重连并释放旧内存，
-# 不得被结束）、E 驱动停机期间自行退出的后台持有者（条目应被清除，且不结束任何进程）。
-# 数值一律读 /dev/aimem 的 recovery 行与 aimemctl recovery；决定与复查间隔读 slog2info 的 RECOVERY 审计记录。
+# ---------------------------------------------------------------- T22 recovery of legacy holders after driver kill -9 and restart
+# Four holders: A stubborn background (should be killed), B stubborn safety (must not be killed, only accounted), C d8_client cooperator (reconnects and releases old memory,
+# must not be killed), E background holder that exits on its own while the driver is down (its entry should be cleared, killing no process).
+# All values come from /dev/aimem's recovery line and aimemctl recovery; decisions and recheck intervals come from slog2info's RECOVERY audit records.
 hdr T22 "driver kill -9 + restart: stubborn background holder killed, safety holder kept, cooperating client untouched, exited holder cleared"
-rvf() { grep '^recovery' /dev/aimem | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }   # 取 recovery 行中的某个数值字段
-poolf() { grep '^pool' /dev/aimem | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }     # 取 pool 行中的某个数值字段
-# 最多等 $3 个 0.5 s，直到 recovery 行的字段 $1 等于 $2
+rvf() { grep '^recovery' /dev/aimem | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }   # read a numeric field from the recovery line
+poolf() { grep '^pool' /dev/aimem | sed -n "s/.* $1=\([0-9]*\).*/\1/p"; }     # read a numeric field from the pool line
+# wait up to $3 steps of 0.5 s until recovery-line field $1 equals $2
 t22_wait() {
     n=0
     while [ $n -lt $3 ]; do
@@ -280,29 +280,29 @@ PC=$(pidin -p d8_client 2>/dev/null | awk '/d8_client/ {print $1; exit}')
 echo "pids: A(background stubborn)=$PA B(safety stubborn)=$PB C(d8_client)=$PC E(exits early)=$PE" >> $L
 t22_status "before driver kill"
 slay -9 -f devm-aimem
-sleep 3.5                      # E 在这期间自行退出（驱动已停）
+sleep 3.5                      # E exits on its own during this window (driver already stopped)
 kill -0 $PE 2>/dev/null && echo "E still alive (unexpected)" >> $L || echo "E exited while driver was down" >> $L
 for p in $PA $PB $PC; do kill -0 $p 2>/dev/null && echo "pid $p alive while driver down" >> $L || echo "pid $p NOT alive while driver down (unexpected)" >> $L; done
 ./devm-aimem -c $CONF > $E/driver_t22_run$RUN.log 2>&1 &
 sleep 1.0
 t22_status "driver restarted +1 s (inside Recovery_Grace)"
 K1=$(rvf killed); CL1=$(rvf cleared); LB1=$(rvf legacy_bg); LS1=$(rvf legacy_safety); H1=$(rvf holders)
-# 宽限期（默认 2000 ms）到期后 A 被结束，旧后台占用清零
+# after the grace period (default 2000 ms) A is killed and legacy background usage goes to zero
 t22_wait killed 1 24; t22_wait legacy_bg 0 24
 t22_status "after Recovery_Grace"
-sleep 4                        # 让安全层复查记录累积到 recheck#5
+sleep 4                        # let the safety recheck records accumulate to recheck#5
 t22_status "restart +9 s"
 LS2=$(rvf legacy_safety); K2=$(rvf killed); LB2=$(rvf legacy_bg)
 kill -0 $PA 2>/dev/null && A_ALIVE=1 || A_ALIVE=0
 kill -0 $PB 2>/dev/null && B_ALIVE=1 || B_ALIVE=0
 kill -0 $PC 2>/dev/null && C_ALIVE=1 || C_ALIVE=0
 echo "alive after grace: A=$A_ALIVE B=$B_ALIVE C=$C_ALIVE" >> $L
-# C 释放：其新驱动下的 arena 也随之归还，之后后台层已占用量应为 0
+# C releases: its arena under the new driver is returned too, after which background-tier usage should be 0
 kill $PC 2>/dev/null
 sleep 1
 t22_status "after cooperating client C exited"
 BG3=$(poolf background_used)
-# B 退出（释放旧内存）：旧安全层占用应在一个复查周期内回 0
+# B exits (releasing old memory): legacy safety usage should return to 0 within one recheck cycle
 kill -9 $PB 2>/dev/null
 t22_wait legacy_safety 0 12
 t22_status "after safety holder B exited"
@@ -311,30 +311,30 @@ SL=$E/T22_slog_run$RUN.log
 slog2info 2>/dev/null | grep RECOVERY > $SL
 { echo "--- slog2info RECOVERY records"; cat $SL; } >> $L
 cat $E/T22_C_run$RUN.log >> $L
-# 复查间隔：B 的 recheck#N 记录两两时间差（ms）。时间戳字段形如 09:16:23.740
+# recheck interval: time delta (ms) between consecutive recheck#N records for B. The timestamp field looks like 09:16:23.740
 IV=$(grep "recheck#.*pid=$PB " $SL | awk '{ split($3, t, ":"); ms = (t[1] * 3600 + t[2] * 60 + t[3]) * 1000;
     if (n > 0) { d = ms - prev; if (min == "" || d < min) min = d; if (d > max) max = d }
     prev = ms; n++ } END { printf "%d %d %d", n, min, max }')
 set -- $IV; RN=$1; RMIN=$2; RMAX=$3
 echo "B recheck records=$RN interval min=${RMIN} ms max=${RMAX} ms" >> $L
 echo "values: restart+1s killed=$K1 cleared=$CL1 legacy_bg=$LB1 legacy_safety=$LS1 holders=$H1; restart+9s legacy_safety=$LS2 killed=$K2 legacy_bg=$LB2; C gone background_used=$BG3; B gone legacy_safety=$LS4 killed=$K4" >> $L
-# (a) 顽固后台持有者：KILL 记录、killed 恰为 1、进程已不在、旧后台占用清零
+# (a) stubborn background holder: KILL record, killed exactly 1, process gone, legacy background usage cleared
 T22A=0
 if has "decision=KILL pid=$PA tier=background" $SL && [ "$A_ALIVE" = 0 ] && [ "$K2" = 1 ] && [ "$LB2" = 0 ] &&
    [ "$LB1" = 25165824 ] && [ "$BG3" = 0 ]; then T22A=1; fi
-# (b) 安全层持有者：未被结束，旧占用 16 MiB 计入 legacy_safety，退出后回 0，且无针对它的 KILL
+# (b) safety holder: not killed, old 16 MiB counted in legacy_safety, back to 0 after exit, and no KILL against it
 T22B=0
 if has "decision=KEEP pid=$PB tier=safety" $SL && ! has "decision=KILL pid=$PB " $SL && [ "$B_ALIVE" = 1 ] &&
    [ "$LS1" = 16777216 ] && [ "$LS2" = 16777216 ] && [ "$LS4" = 0 ] && has "decision=CLEAR pid=$PB tier=safety" $SL; then T22B=1; fi
-# (c) d8_client 配合者：宽限期后仍存活，被清除而非结束，日志显示重连并建立新 arena
+# (c) d8_client cooperator: still alive after the grace period, cleared rather than killed, logs show reconnect and a new arena
 T22C=0
 if [ "$C_ALIVE" = 1 ] && has "decision=CLEAR pid=$PC tier=background" $SL && ! has "decision=KILL pid=$PC " $SL &&
    has "reconnected" $E/T22_C_run$RUN.log && has "new arena: OK" $E/T22_C_run$RUN.log; then T22C=1; fi
-# (d) 驱动停机期间已退出的持有者：身份核对为 absent 被清除，没有任何针对它的 KILL，重启后一秒内 killed 仍为 0，最终 killed 恰为 1
+# (d) holder that exited while the driver was down: identity check is absent and it is cleared, no KILL against it, killed still 0 one second after restart, killed finally exactly 1
 T22D=0
 if has "decision=CLEAR pid=$PE tier=background .*identity=absent" $SL && ! has "decision=KILL pid=$PE " $SL &&
    [ "$K1" = 0 ] && [ "$CL1" -ge 1 ] && [ "$K4" = 1 ]; then T22D=1; fi
-# (e) 复查间隔：至少 3 条 recheck 记录，相邻间隔都在 900..1300 ms
+# (e) recheck interval: at least 3 recheck records, every adjacent interval within 900..1300 ms
 T22E=0
 if [ "${RN:-0}" -ge 3 ] && [ "${RMIN:-0}" -ge 900 ] && [ "${RMAX:-99999}" -le 1300 ]; then T22E=1; fi
 echo "sub-results: a=$T22A b=$T22B c=$T22C d=$T22D e=$T22E" >> $L
@@ -342,17 +342,17 @@ if [ $T22A = 1 ] && [ $T22B = 1 ] && [ $T22C = 1 ] && [ $T22D = 1 ] && [ $T22E =
     rec T22 "after driver kill -9 + restart: stubborn background holder killed after grace, background_used 0; safety holder kept (16 MiB legacy, released to 0); d8_client untouched; exited holder cleared without a kill; recheck every ~1 s (n=$RN, ${RMIN}-${RMAX} ms)" PASS "$(basename $L)"
 else rec T22 "restart recovery (a=$T22A b=$T22B c=$T22C d=$T22D e=$T22E)" FAIL "$(basename $L)"; fi
 slay -9 -f aimem_demo d8_client 2>/dev/null
-# ---------------------------------------------------------------- T23 日志被破坏后重启（需求 2.9、2.10、2.12、8.5）
-# 三种破坏各自独立：每次都停掉一切、删除日志文件、重新起驱动并建立一个顽固安全层持有者（16 MiB），
-# 然后杀驱动、用 journal_poke 破坏日志、重启驱动，三种模式之间不叠加任何状态。
-#   a 只破坏副本 A 的条目：另一份副本可读，账目与不破坏时一致（legacy_safety=16 MiB，unattributed=0）
-#   b 同一条目两份都破坏：unattributed 等于 journal_poke 输出的 bytes=，legacy 为 0
-#   c 两份头部都破坏：journal_lost 加 1，级别固定 critical（recovery 行带 (unacked)），ack 后恢复
-# 权限：uid 1001 执行 recovery ack / clear-unattributed 必须得 EACCES（状态不变）；root（Loader_Uid）执行 clear-unattributed 后 unattributed 回 0。
+# ---------------------------------------------------------------- T23 restart after the journal is corrupted (requirements 2.9, 2.10, 2.12, 8.5)
+# The three corruptions are independent: each one stops everything, deletes the journal file, restarts the driver, and sets up a stubborn safety holder (16 MiB),
+# then kills the driver, corrupts the journal with journal_poke, and restarts the driver; no state carries over between the three modes.
+#   a corrupt only copy A's entry: the other copy is readable and the accounting matches the undamaged case (legacy_safety=16 MiB, unattributed=0)
+#   b corrupt both copies of the same entry: unattributed equals the bytes= from journal_poke's output, legacy is 0
+#   c corrupt both headers: journal_lost +1, level pinned to critical (recovery line shows (unacked)), recovers after ack
+# Permissions: uid 1001 running recovery ack / clear-unattributed must get EACCES (state unchanged); root (Loader_Uid) running clear-unattributed returns unattributed to 0.
 hdr T23 "corrupted journal + restart: copy-A damage harmless, double-copy damage -> unattributed, both headers -> journal_lost + critical until ack; non-loader gets EACCES"
-levelf() { grep '^level' /dev/aimem | awk '{print $2}'; }                      # 当前压力级别
+levelf() { grep '^level' /dev/aimem | awk '{print $2}'; }                      # current pressure level
 t23_status() { echo "--- $1" >> $L; grep -E "^pool|^level|^recovery" /dev/aimem >> $L; ./aimemctl recovery >> $L 2>&1; }
-# 准备一轮：清空一切、重建日志与持有者，记录破坏前的 journal_lost，最后杀掉驱动（持有者继续存活）
+# prepare one round: clear everything, rebuild the journal and holder, record journal_lost before corruption, finally kill the driver (the holder keeps running)
 t23_setup() {
     stop_all
     rm -f /dev/shmem/aimem_journal
@@ -366,13 +366,13 @@ t23_setup() {
     slay -9 -f devm-aimem
     sleep 1
 }
-# 破坏后重启驱动并等其就绪
+# restart the driver after corruption and wait for it to be ready
 t23_restart() {
     ./devm-aimem -c $CONF > $E/driver_t23$1_run$RUN.log 2>&1 &
     sleep 1.5
     t23_status "mode $1 after restart"
 }
-# uid 1001 的 ack 与 clear-unattributed 都应得 EACCES：返回 0 表示两条都被拒绝
+# uid 1001's ack and clear-unattributed should both get EACCES: returns 0 when both were denied
 t23_deny() {
     DF=$E/T23_$1_deny_run$RUN.log
     : > $DF
@@ -383,7 +383,7 @@ t23_deny() {
     { echo "--- mode $1 uid 1001 attempts"; cat $DF; } >> $L
     [ "$(grep -c 'EACCES' $DF)" = 2 ] && [ "$(grep -c 'rc=1' $DF)" = 2 ]
 }
-# ---- 模式 a：只破坏副本 A 的条目
+# ---- mode a: corrupt only copy A's entry
 t23_setup a
 ./journal_poke a > $E/T23_poke_a_run$RUN.log 2>&1
 cat $E/T23_poke_a_run$RUN.log >> $L
@@ -395,7 +395,7 @@ T23A=0
 if [ -n "$XAB" ] && [ "$XAB" -gt 0 ] && [ "$ALS" = "$XAB" ] && [ "$AUA" = 0 ] && [ "$ALB" = 0 ] && [ "$ALOST" = "$XL0" ] &&
    [ "$AALIVE" = 1 ] && has "decoded .* 0 corrupt" $E/driver_t23a_run$RUN.log; then T23A=1; fi
 echo "mode a: poked_bytes=$XAB legacy_safety=$ALS legacy_bg=$ALB unattributed=$AUA journal_lost=$ALOST holder_alive=$AALIVE -> a=$T23A" >> $L
-# ---- 模式 b：同一条目两份都破坏
+# ---- mode b: corrupt both copies of the same entry
 t23_setup b
 ./journal_poke b > $E/T23_poke_b_run$RUN.log 2>&1
 cat $E/T23_poke_b_run$RUN.log >> $L
@@ -406,7 +406,7 @@ T23B=0
 if [ -n "$XBB" ] && [ "$XBB" -gt 0 ] && [ "$BUA" = "$XBB" ] && [ "$BLS" = 0 ] && [ "$BLOST" = "$XL0" ] &&
    has "decoded .* 1 corrupt" $E/driver_t23b_run$RUN.log; then T23B=1; fi
 echo "mode b: poked_bytes=$XBB unattributed=$BUA legacy_safety=$BLS journal_lost=$BLOST -> b=$T23B" >> $L
-# 权限：uid 1001 被拒，unattributed 不变；root 清除后回 0
+# permissions: uid 1001 is denied and unattributed is unchanged; after root clears it returns to 0
 T23D1=0
 t23_deny b && [ "$(rvf unattributed)" = "$XBB" ] && T23D1=1
 ./aimemctl recovery clear-unattributed >> $L 2>&1
@@ -415,7 +415,7 @@ T23D2=0
 [ "$BUA2" = 0 ] && T23D2=1
 t23_status "mode b after root clear-unattributed"
 echo "mode b perms: uid1001 denied+unchanged=$T23D1 root clear -> unattributed=$BUA2 ($T23D2)" >> $L
-# ---- 模式 c：两份头部都破坏
+# ---- mode c: corrupt both headers
 t23_setup c
 ./journal_poke c > $E/T23_poke_c_run$RUN.log 2>&1
 cat $E/T23_poke_c_run$RUN.log >> $L
@@ -425,10 +425,10 @@ grep '^recovery' /dev/aimem | grep -q '(unacked)' && CUN=1 || CUN=0
 T23C=0
 if [ "$CLOST" = $((XL0 + 1)) ] && [ "$CLV" = critical ] && [ "$CUN" = 1 ] && [ "$CLS" = 0 ] && [ "$CUA" = 0 ]; then T23C=1; fi
 echo "mode c: journal_lost=$CLOST (before $XL0) level=$CLV unacked=$CUN legacy_safety=$CLS unattributed=$CUA -> c=$T23C" >> $L
-# uid 1001 的 ack 被拒：仍为 critical 且仍带 (unacked)
+# uid 1001's ack is denied: still critical and still shows (unacked)
 T23D3=0
 t23_deny c && [ "$(levelf)" = critical ] && grep '^recovery' /dev/aimem | grep -q '(unacked)' && T23D3=1
-# root ack：级别恢复（ack 之后同一次 devctl 内重算级别），journal_lost 保持不变
+# root ack: level recovers (the level is recomputed within the same devctl after ack), journal_lost stays unchanged
 ./aimemctl recovery ack >> $L 2>&1
 CLV2=$(levelf); CLOST2=$(rvf journal_lost)
 grep '^recovery' /dev/aimem | grep -q '(unacked)' && CUN2=1 || CUN2=0
@@ -436,7 +436,7 @@ t23_status "mode c after root ack"
 T23C2=0
 [ "$CLV2" != critical ] && [ "$CUN2" = 0 ] && [ "$CLOST2" = "$CLOST" ] && T23C2=1
 echo "mode c perms: uid1001 denied+unchanged=$T23D3; after root ack level=$CLV2 unacked=$CUN2 journal_lost=$CLOST2 ($T23C2)" >> $L
-# 收尾：恢复干净的驱动环境，供后面的 T17 使用
+# wrap-up: restore a clean driver environment for the later T17
 stop_all
 rm -f /dev/shmem/aimem_journal
 start_driver

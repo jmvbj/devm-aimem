@@ -1,19 +1,19 @@
-"""Feature: aimem-restart-reclaim, Property 13: 自己的对象不算旧对象
-对任意映射表、旧条目对象集合与 Own_Object 集合：
-映射项同时属于旧条目对象且不属于 Own_Object 时才为 RM_HOLDS；
-仅命中 Own_Object 的映射为 RM_FREE；读取失败标志为真时必为 RM_ERROR。
+"""Feature: aimem-restart-reclaim, Property 13: your own objects do not count as old objects
+For any mapping table, old-entry object set, and Own_Object set:
+a mapping is RM_HOLDS only when it belongs to the old-entry objects and not to Own_Object;
+a mapping that hits only Own_Object is RM_FREE; when the read-failed flag is set it is always RM_ERROR.
 **Validates: Requirements 4.5**
 """
 from hypothesis import given, settings, strategies as st
 import aimem_logic as L
 
-# 小值域，保证三个集合之间有大量重叠
+# a small value domain, to ensure heavy overlap among the three sets
 _id = st.tuples(st.integers(0, 5), st.integers(0, 5))
 _ids = st.lists(_id, max_size=12)
 
 
 def _ref(obj, mapped, own, read_failed):
-    """Python 参考实现。"""
+    """Python reference implementation."""
     if read_failed:
         return L.RM_ERROR
     o, w = set(obj), set(own)
@@ -32,7 +32,7 @@ def test_own_object_not_old(obj, mapped, own, rf):
 @settings(max_examples=300, deadline=None)
 @given(obj=_ids, mapped=_ids)
 def test_only_own_hits_is_free(obj, mapped):
-    """Own_Object 覆盖全部旧条目对象时，无论映射如何都不应为 HOLDS。"""
+    """when Own_Object covers every old-entry object, the result is never HOLDS regardless of the mapping."""
     assert L.recovery_holds(obj, mapped, list(obj), 0) == L.RM_FREE
 
 

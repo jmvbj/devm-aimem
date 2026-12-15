@@ -1,16 +1,16 @@
-"""Feature: aimem-restart-reclaim, Property 5: 两份都坏的条目只进入来源不明旧占用
-随机状态写入后，让随机子集条目的 A、B 两份都损坏（内容保证非全零，避免被当作空槽），
-jnl_decode 之后：
-  - 这些条目不出现在输出条目中（不会成为可结束的持有者）；
-  - ncorrupt 等于损坏个数；
-  - unattributed[t] = 头部原有 unattributed[t] + 被破坏条目在层级 t 的字节之和
-    （即头部 total_bytes 减可读和），再按池容量截断。
+"""Feature: aimem-restart-reclaim, Property 5: an entry corrupt in both copies only becomes unattributed old usage
+After writing a random state, corrupt both copy A and B of a random subset of entries (content kept non-zero so they are not taken as empty slots),
+after jnl_decode:
+  - these entries do not appear in the output entries (so they never become a terminable holder);
+  - ncorrupt equals the number corrupted;
+  - unattributed[t] = the header's original unattributed[t] + the bytes of the corrupted entries in tier t
+    (i.e. the header total_bytes minus the readable sum), then truncated to pool capacity.
 **Validates: Requirements 2.6, 2.7**
 """
 from hypothesis import given, settings, strategies as st
 import aimem_logic as L
 
-# 被 crc 覆盖、且破坏后条目必然非全零的字段（偏移取自 ctypes 结构体定义）
+# a field covered by the crc whose corruption keeps the entry non-zero (offset from the ctypes struct definition)
 _FIELDS = ["valid", "kind", "seq", "generation", "pid", "tier",
            "start_time", "bytes", "nobj", "blockmap", "crc"]
 
@@ -22,7 +22,7 @@ def _field_span(name):
 
 @st.composite
 def case_st(draw):
-    """生成 (状态, 初始 unattributed, 损坏计划：槽位 -> 两份副本各自的(字段, 比特号))。"""
+    """generate (state, initial unattributed, corruption plan: slot -> each copys (field, bit index))."""
     state = draw(L.state_st(max_entries=24))
     ua = draw(st.tuples(L.small_bytes, L.small_bytes))
     slots = sorted(state)
@@ -35,7 +35,7 @@ def case_st(draw):
 
 
 def _corrupt(f, slot, copy, field, bit):
-    """翻转指定字段中的一个比特（比特号对字段宽度取模），原地修改 f。"""
+    """flip one bit in the given field (bit index modulo the field width), modifying f in place."""
     off, size = _field_span(field)
     b = bit % (size * 8)
     raw = L.file_bytes(f)
@@ -45,7 +45,7 @@ def _corrupt(f, slot, copy, field, bit):
 
 
 def _expected(state, ua, bad, cap):
-    """参考模型：按 legacy[0]、legacy[1]、unattr[0]、unattr[1] 顺序按池容量截断。"""
+    """reference model: truncate to pool capacity in the order legacy[0], legacy[1], unattr[0], unattr[1]."""
     leg = [0, 0]
     una = [ua[0], ua[1]]
     for s, e in state.items():
@@ -70,7 +70,7 @@ def _build_corrupted(state, ua, plan):
     for s in plan:
         for copy in range(2):
             o = L.entry_offset(copy, s)
-            # 保证内容非全零（否则会被视为空槽，不属于本性质范围）
+            # keep content non-zero (otherwise it is seen as an empty slot, outside this property's scope)
             assert any(raw[o:o + L.SIZEOF_ENTRY])
     return f
 
@@ -78,7 +78,7 @@ def _build_corrupted(state, ua, plan):
 @settings(max_examples=300, deadline=None)
 @given(case=case_st())
 def test_both_corrupt_to_unattributed(case):
-    """Property 5：池容量充足时，损坏条目不输出，ncorrupt 与 unattributed 精确相符。"""
+    """Property 5: with ample pool capacity, corrupt entries are not output and ncorrupt and unattributed match exactly."""
     state, ua, plan = case
     f = _build_corrupted(state, ua, plan)
     s = L.decode(f)
@@ -96,7 +96,7 @@ def test_both_corrupt_to_unattributed(case):
 @settings(max_examples=300, deadline=None)
 @given(case=case_st(), cap=st.integers(0, 2**41))
 def test_both_corrupt_with_pool_truncation(case, cap):
-    """Property 5：考虑池容量截断时，unattributed 仍与参考模型一致，且总和不超过池容量。"""
+    """Property 5: with pool-capacity truncation, unattributed still matches the reference model and the total does not exceed capacity."""
     state, ua, plan = case
     f = _build_corrupted(state, ua, plan)
     s = L.decode(f, cap)

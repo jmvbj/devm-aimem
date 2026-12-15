@@ -1,25 +1,25 @@
-"""Feature: aimem-restart-reclaim, Property 9: 旧占用始终等于剩余旧条目之和
-随机旧日志解码得到 legacy[2] 与条目表；随后随机序列地对旧条目执行清除（模拟 CLEAR/KILL 成功，
-对应 old_entry_clear：jnl_clear 并让 legacy[tier] 减去该条目 bytes，下限 0）或保留（KEEP/WAIT/kill 失败，不变）。
-每一步之后：
-  1) Python 模型的 legacy[tier] 等于剩余旧条目 bytes 之和；
-  2) 对日志重新 jnl_decode 得到的 legacy 与之相等（两份副本都损坏的条目不可读，不计入 legacy，
-     其字节只体现在 unattributed 中，故不参与此比较）；
-  3) 已清除条目的槽位（jslot_old 置 false）可被复用：jnl_put 到该槽位后再解码可读到新条目。
+"""Feature: aimem-restart-reclaim, Property 9: old usage always equals the sum of remaining old entries
+Decode a random old journal into legacy[2] and an entry table; then, in a random sequence, clear old entries (simulating a successful CLEAR/KILL,
+matching old_entry_clear: jnl_clear and subtract the entry's bytes from legacy[tier], floor 0) or keep them (KEEP/WAIT/failed kill, unchanged).
+After each step:
+  1) the Python model's legacy[tier] equals the sum of remaining old entries' bytes;
+  2) re-running jnl_decode gives an equal legacy (entries corrupt in both copies are unreadable and not counted into legacy,
+     their bytes appearing only in unattributed, so they are excluded from this comparison);
+  3) a cleared entry's slot (jslot_old set false) can be reused: jnl_put into it, then decode reads the new entry.
 **Validates: Requirements 3.4, 5.4**
 """
 from hypothesis import given, settings, strategies as st
 import aimem_logic as L
 
-# 条目内 bytes 字段的字节偏移：valid4 kind4 seq8 generation8 pid4 tier4 start_time8 -> 40
+# byte offset of the bytes field within an entry: valid4 kind4 seq8 generation8 pid4 tier4 start_time8 -> 40
 BYTES_FIELD_OFF = 40
 
-# 单步操作：清除 / 保留，下标按剩余旧条目取模
+# one step: clear / keep, index taken modulo the remaining old entries
 step_st = st.tuples(st.sampled_from(["clear", "keep"]), st.integers(0, 10**6))
 
 
 def _corrupt_both(f, slots):
-    """破坏指定槽位两份副本的 bytes 字段（crc 失配），使该条目不可读。"""
+    """corrupt the bytes field in both copies of the given slot (crc mismatch), making the entry unreadable."""
     b = L.file_bytes(f)
     for s in slots:
         for c in range(2):
@@ -28,7 +28,7 @@ def _corrupt_both(f, slots):
 
 
 def _model_legacy(old):
-    """按剩余旧条目（slot -> entry）求各层级 bytes 之和。"""
+    """sum the bytes per tier over the remaining old entries (slot -> entry)."""
     r = [0, 0]
     for e in old.values():
         r[e.tier] += e.bytes
@@ -44,7 +44,7 @@ def _model_legacy(old):
 )
 def test_legacy_equals_sum_of_remaining_old_entries(state, corrupt_pick, steps, new_entry):
     f = L.build_file(state)
-    # 选择若干槽位使其两份副本都损坏（不可读条目）
+    # pick some slots to corrupt in both copies (unreadable entries)
     keys = sorted(state)
     bad = {keys[p % len(keys)] for p in corrupt_pick} if keys else set()
     if bad:
@@ -52,33 +52,33 @@ def test_legacy_equals_sum_of_remaining_old_entries(state, corrupt_pick, steps, 
 
     s = L.decode(f)
     assert s.ncorrupt == len(bad)
-    # 旧条目表：slot -> 条目内容；jslot_old 为这些槽位的集合
+    # old-entry table: slot -> entry content; jslot_old is the set of those slots
     old = {s.slot[i]: s.entry[i] for i in range(s.nentries)}
     assert set(old) == set(state) - bad
     jslot_old = set(old)
-    legacy = [s.legacy[0], s.legacy[1]]       # 驱动 g.legacy 的初值
+    legacy = [s.legacy[0], s.legacy[1]]       # the initial value of the driver's g.legacy
     assert legacy == _model_legacy(old)
 
     for op, pick in steps:
         if op == "clear" and old:
             slot = sorted(old)[pick % len(old)]
             e = old.pop(slot)
-            # 对应 old_entry_clear：清日志槽位、jslot_old 置 false、legacy 减去 bytes（下限 0）
+            # matching old_entry_clear: clear the journal slot, set jslot_old false, subtract bytes from legacy (floor 0)
             L.clear(f, slot)
             jslot_old.discard(slot)
             legacy[e.tier] = legacy[e.tier] - e.bytes if legacy[e.tier] > e.bytes else 0
-        # keep：不做任何变化
+        # keep: no change
 
-        # 1) 模型 legacy 等于剩余旧条目之和
+        # 1) the model legacy equals the sum of remaining old entries
         assert legacy == _model_legacy(old)
-        # 2) 重新解码的 legacy 与模型一致，剩余条目集合一致，损坏条目数不变
+        # 2) the re-decoded legacy matches the model, the remaining entry set matches, the corrupt count is unchanged
         d = L.decode(f)
         assert d.ncorrupt == len(bad)
         assert [d.legacy[0], d.legacy[1]] == legacy
         assert {d.slot[i] for i in range(d.nentries)} == set(old)
         assert jslot_old == set(old)
 
-    # 3) 已清除（不再被旧代占用）的槽位可复用：put 后能解码出新条目，旧条目不受影响
+    # 3) a cleared slot (no longer held by an old generation) can be reused: after a put, a new entry decodes and old entries are unaffected
     free = [sl for sl in sorted(state) if sl not in bad and sl not in jslot_old]
     if free:
         sl = free[0]

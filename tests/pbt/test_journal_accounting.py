@@ -1,36 +1,36 @@
-"""Feature: aimem-restart-reclaim, Property 2: 日志与账目一致
-按 devm_aimem.c 的真实写入语义建模：
-  - jslot_alloc / jslot_release：槽位按"当前代未占用且旧代未占用"的最低下标分配，
-    arena 用 [0,128)，权重用 [128,192)；
-  - grant：先占 arena 槽位（无空槽 -> EAGAIN，状态不变），逐块创建，失败则 arena_trim 回滚到
-    first_block；成功后 arena_jnl_sync；
-  - arena_trim：块数变化（n>0）或块数为 0 时才 arena_jnl_sync；
-  - arena_jnl_sync：jslot<0 直接返回；块数为 0 释放（jnl_clear）；否则 jnl_put(bytes=块数*block_bytes, obj=块列表)；
-  - wslot_acquire / wslot_release：按 (pid,start_time) 引用计数，首次 jnl_put(bytes=0, obj=[vault])，
-    最后一个引用释放时才 jnl_clear；
-  - 关闭连接：arena_destroy（trim 到 0）+ wslot_release。
-参考账目模型只记录每个持有者的块数/字节/层级，与真实 jnl_put/jnl_clear 并行执行。
-任意时刻 jnl_decode 的各层级 legacy 之和 == 参考模型各持有者字节之和，两份头部 total_bytes 一致；
-序列末尾全部释放（含清除旧代条目）后为 0。
+"""Feature: aimem-restart-reclaim, Property 2: the journal agrees with the accounts
+Modeled on devm_aimem.c's real write semantics:
+  - jslot_alloc / jslot_release: a slot is allocated at the lowest index that is "unused by the current generation and unused by old generations",
+    arenas use [0,128), weights use [128,192);
+  - grant: take an arena slot first (no free slot -> EAGAIN, state unchanged), create blocks one by one, and on failure arena_trim rolls back to
+    first_block; on success, arena_jnl_sync;
+  - arena_trim: arena_jnl_sync only when the block count changes (n>0) or reaches 0;
+  - arena_jnl_sync: return if jslot<0; at 0 blocks release (jnl_clear); otherwise jnl_put(bytes=nblocks*block_bytes, obj=block list);
+  - wslot_acquire / wslot_release: reference-counted by (pid,start_time), the first does jnl_put(bytes=0, obj=[vault]),
+    and jnl_clear only when the last reference is released;
+  - closing a connection: arena_destroy (trim to 0) + wslot_release.
+The reference accounting model records only each holder's block count/bytes/tier, run in parallel with the real jnl_put/jnl_clear.
+At any moment the per-tier legacy sum from jnl_decode == the reference model's sum of holder bytes, and both headers' total_bytes agree;
+after everything is released at the end of the sequence (including clearing old-generation entries), it is 0.
 **Validates: Requirements 1.2, 1.3, 1.5, 1.6, 1.7**
 """
 from hypothesis import given, settings, strategies as st
 import aimem_logic as L
 
-GEN_NOW = 7777        # 当前代驱动启动时间
-GEN_OLD = 1111        # 旧代
-VAULT = (0xABCD, 0x1234)   # 权重库对象 dev/ino
+GEN_NOW = 7777        # current-generation driver start time
+GEN_OLD = 1111        # old generation
+VAULT = (0xABCD, 0x1234)   # weight vault object dev/ino
 NCONN = 5
-PIDS = (101, 102, 103)    # 少量 pid，使多个连接共享同一进程的权重槽位
+PIDS = (101, 102, 103)    # a few pids, so several connections share one process's weight slot
 
 
 def _start(pid):
-    """start_time 由 pid 唯一确定（模拟内核报告值）。"""
+    """start_time is uniquely determined by pid (simulating the kernel-reported value)."""
     return pid * 1000 + 5
 
 
 class Model:
-    """驱动状态的参考模型，同时驱动真实日志。"""
+    """a reference model of the driver state that also drives the real journal."""
 
     def __init__(self, f, block_bytes, conns, old_arena, old_weights, old_entries):
         self.f = f
@@ -38,13 +38,13 @@ class Model:
         self.conns = conns            # [(pid, tier)]
         self.used = set()             # jslot_used
         self.old = set(old_arena) | set(old_weights)   # jslot_old
-        self.old_entries = old_entries  # {slot: entry}，旧代条目（直到被清除）
+        self.old_entries = old_entries  # {slot: entry}, old-generation entries (until cleared)
         self.arena = [dict(slot=-1, objs=[]) for _ in conns]
         self.wslot = [-1] * len(conns)
         self.wproc = {}               # (pid,start) -> dict(slot, refs, tier)
         self.next_obj = 1
 
-    # ---- 槽位
+    # ---- slots
     def alloc(self, kind):
         lo, hi = (0, L.JNL_ARENA_SLOTS) if kind == L.JNL_KIND_ARENA else (L.JNL_ARENA_SLOTS, L.JNL_SLOTS)
         for i in range(lo, hi):
@@ -85,17 +85,17 @@ class Model:
         if a["slot"] < 0:
             a["slot"] = self.alloc(L.JNL_KIND_ARENA)
             if a["slot"] < 0:
-                return           # EAGAIN，状态不变
+                return           # EAGAIN, state unchanged
         first = len(a["objs"])
         for k in range(add):
             if fail_after is not None and k == fail_after:
-                self.trim(c, first)   # 失败回滚
+                self.trim(c, first)   # roll back on failure
                 return
             a["objs"].append((0x100, self.next_obj))
             self.next_obj += 1
         self.sync(c)
 
-    # ---- 权重
+    # ---- weights
     def weights(self, c):
         if self.wslot[c] >= 0:
             return
@@ -132,9 +132,9 @@ class Model:
         self.trim(c, 0)
         self.wrelease(c)
 
-    # ---- 参考账目
+    # ---- reference accounting
     def holder_bytes(self):
-        """每个持有者（arena 连接、旧代条目）的字节，按层级汇总；权重条目字节为 0。"""
+        """each holders (arena connection, old-generation entry) bytes summed per tier; weight entries are 0 bytes."""
         tot = [0, 0]
         for c, a in enumerate(self.arena):
             tot[self.conns[c][1]] += len(a["objs"]) * self.B
@@ -163,27 +163,27 @@ class Model:
         assert s.header_ok == 1
         assert s.ncorrupt == 0
         assert s.unattributed[0] == 0 and s.unattributed[1] == 0
-        # 条目逐项一致（槽位、内容、对象列表）
+        # entries match item by item (slot, content, object list)
         assert L.summary_entries(s) == self.expected_entries()
-        # 槽位互不冲突（当前代与旧代）
+        # slots do not conflict (current generation vs old)
         assert not (self.used & self.old)
-        # 各层级 legacy 之和等于参考模型各持有者字节之和
+        # the per-tier legacy sum equals the reference model's sum of holder bytes
         ref = self.holder_bytes()
         assert [s.legacy[0], s.legacy[1]] == ref
-        # 两份头部 total_bytes 一致且等于参考值，crc 有效
+        # both headers' total_bytes agree and equal the reference, with valid crc
         for c in range(2):
             h = self.f.copy[c].hdr
             assert h.crc == L.lib.jnl_header_crc(L.ctypes.byref(h))
             assert [h.total_bytes[0], h.total_bytes[1]] == ref
 
 
-# ---------------------------------------------------------------- 生成策略
+# ---------------------------------------------------------------- strategies
 arena_slot_st = st.integers(0, L.JNL_ARENA_SLOTS - 1)
 weight_slot_st = st.integers(L.JNL_ARENA_SLOTS, L.JNL_SLOTS - 1)
 
 
 def _slots_st(slot_st, rng):
-    """旧代占用槽位：稀疏或几乎占满（用于触发无空槽 EAGAIN）。"""
+    """old-generation occupied slots: sparse or nearly full (to trigger the no-free-slot EAGAIN)."""
     return st.one_of(
         st.sets(slot_st, max_size=6),
         st.builds(lambda free: set(rng) - free, st.sets(slot_st, max_size=2)),
@@ -246,22 +246,22 @@ def _run(scn):
 @settings(max_examples=300, deadline=None)
 @given(scn=scenario_st())
 def test_accounting_matches_reference(scn):
-    """Property 2: 任意操作序列中，任意时刻日志解码结果与参考账目模型一致。"""
+    """Property 2: in any operation sequence, the journal decode result matches the reference accounting model at every moment."""
     _run(scn)
 
 
 @settings(max_examples=300, deadline=None)
 @given(scn=scenario_st())
 def test_accounting_zero_after_release_all(scn):
-    """Property 2: 序列末尾关闭全部连接并清除全部旧代条目后，日志为空、账目为 0。"""
+    """Property 2: after closing all connections and clearing all old-generation entries at the end, the journal is empty and the accounts are 0."""
     m = _run(scn)
     for c in range(NCONN):
         m.close(c)
         m.check()
-    # 关闭后当前代不再持有任何槽位
+    # after closing, the current generation holds no slots
     assert not m.used
     assert not m.wproc
-    # 旧代条目由恢复流程清除（old_entry_clear：jnl_clear + 清 jslot_old）
+    # old-generation entries are cleared by the recovery flow (old_entry_clear: jnl_clear + clear jslot_old)
     for slot in list(m.old_entries):
         L.clear(m.f, slot)
         del m.old_entries[slot]

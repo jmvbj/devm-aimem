@@ -1,10 +1,10 @@
-"""PCI BAR 日志损坏保护的纯决策函数（recovery.h：rc_bar_guard_active / rc_bar_block_class / rc_bar_audit_allow）。
-属性：
-  1. 保护生效 <=> lost_unacked 非 0 或 unattr[0] | unattr[1] 非 0（即 unattr[0] + unattr[1] > 0）；
-  2. 块去向：被声明的块（idx < 64 且位图置位）恒为 OLD；其余块在保护关闭时为 FREE，开启时为 UNK；
-     保护开启时没有任何块被判为 FREE（不会把无法确认空闲的块放回池）；
-  3. 审计限频：从未写过（last = 0）必允许；否则当且仅当 now >= last 且 now - last >= interval。
-**Validates: 日志损坏保护（unattr + lost_unacked 条件、块去向、审计限频）**
+"""Pure decision functions for the PCI BAR journal-corruption guard (recovery.h: rc_bar_guard_active / rc_bar_block_class / rc_bar_audit_allow).
+Properties:
+  1. the guard is active <=> lost_unacked is non-zero or unattr[0] | unattr[1] is non-zero (i.e. unattr[0] + unattr[1] > 0);
+  2. block fate: a claimed block (idx < 64 with its bitmap bit set) is always OLD; other blocks are FREE when the guard is off and UNK when on;
+     no block is judged FREE while the guard is on (a block that cannot be confirmed free is never returned to the pool);
+  3. audit rate limit: always allowed when none was ever written (last = 0); otherwise iff now >= last and now - last >= interval.
+**Validates: the journal-corruption guard (the unattr + lost_unacked condition, block fate, audit rate limit)**
 """
 import ctypes
 from hypothesis import given, settings, strategies as st
@@ -24,7 +24,7 @@ def guard(un, lost):
 def test_guard_condition(un, lost):
     expect = 1 if (lost or un[0] > 0 or un[1] > 0) else 0
     assert guard(un, lost) == expect
-    # unattr 之和在 64 位上溢出时也不能漏判：任一项非 0 即生效
+    # even if the unattr sum overflows 64 bits it must not be missed: active if either term is non-zero
     if un[0] + un[1] > U64:
         assert guard(un, 0) == 1
 

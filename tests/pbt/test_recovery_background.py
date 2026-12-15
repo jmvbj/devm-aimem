@@ -1,9 +1,9 @@
-"""Feature: aimem-restart-reclaim, Property 12: 后台层按宽限期与映射事实决定
-任意后台层、身份一致（进程存在且启动时间相同）的条目：
-  now < 宽限期截止        -> RD_WAIT
-  now >= 截止，maps=FREE  -> RD_CLEAR
-  now >= 截止，maps=HOLDS 或 ERROR -> RD_KILL
-并含边界：now 恰好等于截止时刻时已到期（不再等待）。
+"""Feature: aimem-restart-reclaim, Property 12: the background tier decides by grace period and mapping facts
+For any background-tier entry with matching identity (the process exists and the start time is the same):
+  now < grace-period end      -> RD_WAIT
+  now >= end, maps=FREE       -> RD_CLEAR
+  now >= end, maps=HOLDS or ERROR -> RD_KILL
+Includes the boundary: when now exactly equals the end time it has expired (no more waiting).
 **Validates: Requirements 4.1, 4.3, 4.4, 4.7**
 """
 from hypothesis import given, settings, strategies as st
@@ -13,17 +13,17 @@ BACKGROUND = 0  # AIMEM_TIER_BACKGROUND / RC_TIER_BACKGROUND
 
 
 def ref_decide(now, grace_end, maps):
-    """Python 参考决策表（仅覆盖后台层且身份一致的情形）。"""
+    """Python reference decision table (covers only the background tier with matching identity)."""
     if now < grace_end:
         return L.RD_WAIT
     if maps == L.RM_FREE:
         return L.RD_CLEAR
-    return L.RD_KILL  # RM_HOLDS 或 RM_ERROR
+    return L.RD_KILL  # RM_HOLDS or RM_ERROR
 
 
 @st.composite
 def time_pair_st(draw):
-    """生成 (now, grace_end)：随机、极值，以及围绕截止时刻 -2..+2 的边界。"""
+    """generate (now, grace_end): random, extreme, and boundary values -2..+2 around the end time."""
     grace_end = draw(st.one_of(st.integers(0, L.U64_MAX),
                                st.sampled_from([0, 1, L.U64_MAX - 1, L.U64_MAX])))
     mode = draw(st.integers(0, 2))
@@ -39,7 +39,7 @@ def time_pair_st(draw):
 
 @st.composite
 def bg_case_st(draw):
-    """后台层条目 + 身份一致的事实（exist=PRESENT 且 start_time 相同）。"""
+    """a background-tier entry + matching-identity facts (exist=PRESENT and the same start_time)."""
     e = draw(L.entry_st(tier=BACKGROUND))
     maps = draw(st.integers(0, 2))
     facts = L.make_facts(L.RF_PRESENT, e.start_time, maps)
@@ -59,9 +59,9 @@ def test_background_decision_matches_table(case):
 @settings(max_examples=300, deadline=None)
 @given(bg_case_st())
 def test_boundary_exactly_at_grace_end(case):
-    """now == 截止时刻：宽限期已结束，FREE 清除，其余结束进程。"""
+    """now == end time: the grace period is over, FREE clears, the rest terminate the process."""
     e, facts, _now, grace_end, maps = case
     got = L.recovery_decide(e, facts, grace_end, grace_end)
     assert got == (L.RD_CLEAR if maps == L.RM_FREE else L.RD_KILL)
-    if grace_end > 0:  # 差一毫秒仍在宽限期内
+    if grace_end > 0:  # one millisecond earlier is still within the grace period
         assert L.recovery_decide(e, facts, grace_end - 1, grace_end) == L.RD_WAIT

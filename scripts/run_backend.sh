@@ -1,7 +1,7 @@
 #!/bin/sh
-# 在客户机上对一个后端依次运行 verify_evidence.sh（T00-T23）、T24、T25，供后台运行并轮询。
-# 用法: sh /data/run_backend.sh <run号> <主配置> <槽位配置>
-#   例: sh /data/run_backend.sh 62 /data/aimem_tymem.conf /data/aimem_slots_tymem.conf
+# On the guest, run verify_evidence.sh (T00-T23), T24, T25 for one backend in turn, for background use with polling.
+# Usage: sh /data/run_backend.sh <run#> <main config> <slots config>
+#   e.g. sh /data/run_backend.sh 62 /data/aimem_tymem.conf /data/aimem_slots_tymem.conf
 RUN=${1:?need run}
 CONF=${2:?need conf}
 SLOTS=${3:?need slots conf}

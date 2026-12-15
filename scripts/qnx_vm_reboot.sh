@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 客户机内热重启并等待 ssh 恢复。
-# 注意：QNX 的 "shutdown -b" 含义是“关机但不重启”（等同 -S system），内核会停在 HLT 空转，
-# 不会触发复位，宿主侧 ssh 会表现为 "Connection timed out during banner exchange"。
-# 要重启必须使用不带 -b 的 "shutdown"（默认 -S reboot）。
-# 用法: qnx_vm_reboot.sh [等待上限秒数，默认 90]
+# Reboot the guest in place and wait for ssh to recover.
+# Note: QNX's "shutdown -b" means "shut down but do not reboot" (same as -S system); the kernel spins at HLT,
+# never triggers a reset, and host-side ssh appears as "Connection timed out during banner exchange".
+# To reboot, use "shutdown" without -b (default -S reboot).
+# Usage: qnx_vm_reboot.sh [max wait seconds, default 90]
 set -uo pipefail
 OUT=${QNX_IMG_DIR:-$HOME/qnx_images/x86_64}/output
 LIMIT=${1:-90}
@@ -15,9 +15,9 @@ t0=$SECONDS
 while (( SECONDS - t0 < LIMIT )); do
   after=$(grep -c 'CPU Reset' "$OUT/qemu_debug.log" 2>/dev/null || echo 0)
   if (( after > before )) && timeout 6 $SSH true 2>/dev/null; then
-    echo "[OK] 客户机已重启, ssh 恢复 (cpu_reset $before -> $after, 用时约 $((SECONDS-t0+6))s)"; exit 0
+    echo "[OK] guest rebooted, ssh recovered (cpu_reset $before -> $after, about $((SECONDS-t0+6))s)"; exit 0
   fi
   sleep 3
 done
-echo "[ERROR] ${LIMIT}s 内未恢复; 可用监视器强制: echo system_reset | socat - UNIX-CONNECT:$OUT/qemu_mon.sock" >&2
+echo "[ERROR] not recovered within ${LIMIT}s; force via the monitor: echo system_reset | socat - UNIX-CONNECT:$OUT/qemu_mon.sock" >&2
 exit 1

@@ -1,7 +1,7 @@
-"""aimem 纯逻辑库的 ctypes 封装与 Hypothesis 生成策略（供 tests/pbt 下所有属性测试复用）。
+"""ctypes wrapper and Hypothesis strategies for the aimem pure-logic library (shared by every property test under tests/pbt).
 
-加载 build/host/libaimem_logic.so（由 `make host-logic` 生成），结构体布局与
-src/journal.h、src/recovery.h 严格一致；加载时用 sizeof 断言校验，布局漂移会立即报错。
+Loads build/host/libaimem_logic.so (built by `make host-logic`); the struct layouts match
+src/journal.h and src/recovery.h exactly, checked with sizeof assertions at load time, so any layout drift fails immediately.
 """
 import ctypes
 import os
@@ -10,7 +10,7 @@ from ctypes import (c_int, c_int32, c_size_t, c_uint32, c_uint64, c_void_p,
 
 from hypothesis import strategies as st
 
-# ---------------------------------------------------------------- 常量（与 journal.h 一致）
+# ---------------------------------------------------------------- constants (matching journal.h)
 JNL_MAGIC = 0x4A4D4941
 JNL_LOST_MAGIC = 0x544C4D41
 JNL_VERSION = 2
@@ -24,14 +24,14 @@ JNL_KIND_WEIGHTS = 1
 JNL_TIERS = 2
 U64_MAX = (1 << 64) - 1
 
-# recovery.h 枚举
+# recovery.h enums
 RF_ABSENT, RF_PRESENT = 0, 1
 RM_FREE, RM_HOLDS, RM_ERROR = 0, 1, 2
 RD_WAIT, RD_KEEP, RD_CLEAR, RD_KILL = 0, 1, 2, 3
 RA_OK, RA_NOMEM, RA_AGAIN = 0, 1, 2
 
 
-# ---------------------------------------------------------------- 结构体
+# ---------------------------------------------------------------- structs
 class JnlObj(Structure):
     _fields_ = [("dev", c_uint64), ("ino", c_uint64)]
 
@@ -97,7 +97,7 @@ class RcAcct(Structure):
     ]
 
 
-# ---------------------------------------------------------------- 加载共享库
+# ---------------------------------------------------------------- load the shared library
 def _find_lib():
     env = os.environ.get("AIMEM_LOGIC_SO")
     if env:
@@ -108,10 +108,10 @@ def _find_lib():
 
 LIB_PATH = _find_lib()
 if not os.path.exists(LIB_PATH):
-    raise FileNotFoundError(f"找不到 {LIB_PATH}，请先在项目根目录执行 make host-logic")
+    raise FileNotFoundError(f"{LIB_PATH} not found; run make host-logic in the project root first")
 lib = ctypes.CDLL(LIB_PATH)
 
-# 布局校验（与 journal.h 的 _Static_assert 对应）
+# layout check (matching journal.h's _Static_assert)
 assert ctypes.sizeof(JnlObj) == 16
 assert ctypes.sizeof(JnlEntry) == 584
 assert ctypes.sizeof(JnlHeader) == 64
@@ -149,7 +149,7 @@ lib.recovery_free_bytes.argtypes = [POINTER(RcAcct)]
 lib.recovery_free_bytes.restype = c_uint64
 lib.recovery_admit.argtypes = [POINTER(RcAcct), c_uint32, c_uint64]
 lib.recovery_admit.restype = c_int
-# PCI BAR 日志损坏保护（recovery.h：rc_bar_*）
+# PCI BAR journal-corruption guard (recovery.h: rc_bar_*)
 RC_BLK_FREE, RC_BLK_OLD, RC_BLK_UNK = 0, 1, 2
 lib.rc_bar_guard_active.argtypes = [POINTER(c_uint64 * 2), c_int]
 lib.rc_bar_guard_active.restype = c_int
@@ -157,7 +157,7 @@ lib.rc_bar_block_class.argtypes = [c_uint32, c_uint64, c_int]
 lib.rc_bar_block_class.restype = c_int
 lib.rc_bar_audit_allow.argtypes = [c_uint64, c_uint64, c_uint64]
 lib.rc_bar_audit_allow.restype = c_int
-# PCI BAR 日志损坏保护（recovery.h：rc_bar_*）
+# PCI BAR journal-corruption guard (recovery.h: rc_bar_*)
 RC_BLK_FREE, RC_BLK_OLD, RC_BLK_UNK = 0, 1, 2
 lib.rc_bar_guard_active.argtypes = [POINTER(c_uint64 * 2), c_int]
 lib.rc_bar_guard_active.restype = c_int
@@ -167,16 +167,16 @@ lib.rc_bar_audit_allow.argtypes = [c_uint64, c_uint64, c_uint64]
 lib.rc_bar_audit_allow.restype = c_int
 
 
-# ---------------------------------------------------------------- 便捷封装
+# ---------------------------------------------------------------- convenience wrappers
 def new_file(lost_count=0):
-    """创建并初始化一个空日志（堆上约 231KB）。"""
+    """create and initialize an empty journal (~231KB on the heap)."""
     f = JnlFile()
     lib.jnl_init(ctypes.byref(f), lost_count)
     return f
 
 
 def make_entry(kind=0, generation=0, pid=0, tier=0, start_time=0, bytes_=0, objs=(), blockmap=0):
-    """由 Python 值构造 jnl_entry_t（valid/seq/crc 由 jnl_put 赋值，这里不填）。"""
+    """build a jnl_entry_t from Python values (valid/seq/crc are set by jnl_put, not here)."""
     e = JnlEntry()
     e.kind, e.generation, e.pid, e.tier = kind, generation, pid, tier
     e.start_time, e.bytes, e.nobj = start_time, bytes_, len(objs)
@@ -187,7 +187,7 @@ def make_entry(kind=0, generation=0, pid=0, tier=0, start_time=0, bytes_=0, objs
 
 
 def entry_key(e):
-    """条目内容的可比较元组（忽略 valid、seq、crc、reserved 与 nobj 之外的未使用对象位）。"""
+    """a comparable tuple of the entry contents (ignoring valid, seq, crc, reserved, and object slots beyond nobj)."""
     return (e.kind, e.generation, e.pid, e.tier, e.start_time, e.bytes, e.nobj, e.blockmap,
             tuple((e.obj[i].dev, e.obj[i].ino) for i in range(e.nobj)))
 
@@ -212,12 +212,12 @@ def decode(f, pool_capacity=U64_MAX):
 
 
 def summary_entries(s):
-    """解码结果 -> {slot: entry_key}。"""
+    """decode result -> {slot: entry_key}."""
     return {s.slot[i]: entry_key(s.entry[i]) for i in range(s.nentries)}
 
 
 def clone_file(f):
-    """按字节复制一份日志。"""
+    """make a byte copy of a journal."""
     g = JnlFile()
     ctypes.memmove(ctypes.byref(g), ctypes.byref(f), ctypes.sizeof(JnlFile))
     return g
@@ -234,7 +234,7 @@ def file_from_bytes(b):
     return g
 
 
-# 字段偏移，便于按字节破坏
+# field offsets, for byte-level corruption
 SIZEOF_FILE = ctypes.sizeof(JnlFile)
 SIZEOF_COPY = ctypes.sizeof(JnlCopy)
 SIZEOF_ENTRY = ctypes.sizeof(JnlEntry)
@@ -242,7 +242,7 @@ SIZEOF_HEADER = ctypes.sizeof(JnlHeader)
 
 
 def entry_offset(copy, slot):
-    """某份副本某个槽位条目在 jnl_file_t 中的字节偏移。"""
+    """the byte offset of a given copy's given slot entry within jnl_file_t."""
     return copy * SIZEOF_COPY + SIZEOF_HEADER + slot * SIZEOF_ENTRY
 
 
@@ -259,7 +259,7 @@ def recovery_identity_ok(e, facts):
 
 
 def recovery_holds(obj, mapped, own, read_failed=0):
-    """obj/mapped/own 为 [(dev, ino), ...]。"""
+    """obj/mapped/own are [(dev, ino), ...]."""
     def arr(xs):
         a = (JnlObj * max(len(xs), 1))()
         for i, (d, n) in enumerate(xs):
@@ -286,10 +286,10 @@ def recovery_admit(a, tier, nbytes):
     return lib.recovery_admit(ctypes.byref(a), tier, nbytes)
 
 
-# ---------------------------------------------------------------- Hypothesis 生成策略
+# ---------------------------------------------------------------- Hypothesis strategies
 u32 = st.integers(0, 2**32 - 1)
 u64 = st.integers(0, U64_MAX)
-# 字节数上界：保证最多 192 个条目累加不超过 2^63，避免触发饱和（需要饱和时请单独使用 u64）
+# upper bound on byte count: keeps up to 192 entries summing below 2^63, avoiding saturation (use u64 separately when saturation is wanted)
 small_bytes = st.integers(0, 2**40)
 
 obj_st = st.tuples(u64, u64)
@@ -297,7 +297,7 @@ obj_st = st.tuples(u64, u64)
 
 @st.composite
 def entry_st(draw, tier=None, kind=None, max_obj=JNL_MAX_OBJ, bytes_st=small_bytes):
-    """随机合法条目内容（tier 必须 < JNL_TIERS，nobj <= JNL_MAX_OBJ）。"""
+    """random valid entry contents (tier must be < JNL_TIERS, nobj <= JNL_MAX_OBJ)."""
     t = draw(st.integers(0, JNL_TIERS - 1)) if tier is None else tier
     k = draw(st.integers(0, 1)) if kind is None else kind
     objs = draw(st.lists(obj_st, max_size=max_obj))
@@ -313,7 +313,7 @@ def entry_st(draw, tier=None, kind=None, max_obj=JNL_MAX_OBJ, bytes_st=small_byt
     )
 
 
-# 槽位 -> 条目 的字典，作为"合法日志状态"
+# a slot -> entry dict, as a "valid journal state"
 slot_st = st.integers(0, JNL_SLOTS - 1)
 
 
@@ -322,7 +322,7 @@ def state_st(max_entries=24, **kw):
 
 
 def build_file(state, ua=(0, 0), lost_count=0):
-    """按 {slot: entry} 状态构造日志，并写入 unattributed。"""
+    """build a journal from a {slot: entry} state and write unattributed."""
     f = new_file(lost_count)
     for slot, e in state.items():
         put(f, slot, e)

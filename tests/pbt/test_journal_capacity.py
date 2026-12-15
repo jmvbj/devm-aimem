@@ -1,19 +1,19 @@
-"""Feature: aimem-restart-reclaim, Property 7: 旧占用之和不超过池容量
-任意（含巨大、接近 2^64 的伪造）字节数、unattributed、损坏组合与随机池容量，
-jnl_decode 后 legacy[0]+legacy[1]+unattr[0]+unattr[1] <= 池容量，且无 64 位整数回绕。
+"""Feature: aimem-restart-reclaim, Property 7: the sum of old usage does not exceed pool capacity
+For any byte counts (including huge forged values near 2^64), unattributed, corruption mix, and a random pool capacity,
+after jnl_decode, legacy[0]+legacy[1]+unattr[0]+unattr[1] <= pool capacity, with no 64-bit integer wrap-around.
 **Validates: Requirements 2.13**
 """
 from hypothesis import given, settings, strategies as st
 import aimem_logic as L
 
-# 超出 2^40 的字节数策略：混合小值、2^40 以上、接近 2^64 的伪造值
+# byte-count strategy beyond 2^40: mix small values, values above 2^40, and forged values near 2^64
 big_bytes = st.one_of(
     st.integers(0, 2**40),
     st.integers(2**40, 2**63),
     st.integers(L.U64_MAX - 2**20, L.U64_MAX),
     st.sampled_from([0, 1, 2**63, L.U64_MAX]),
 )
-# 池容量：随机、极小、极大
+# pool capacity: random, tiny, huge
 cap_st = st.one_of(
     st.integers(0, 2**40),
     st.integers(0, L.U64_MAX),
@@ -25,7 +25,7 @@ BYTES_OFF = L.JnlEntry.bytes.offset
 
 
 def _corrupt_both(f, slots):
-    """翻转指定槽位两份副本的 bytes 字段首字节，使两份校验都失败。"""
+    """flip the first byte of the bytes field in both copies of the given slot, so both checksums fail."""
     b = L.file_bytes(f)
     for slot in slots:
         for c in (0, 1):
@@ -51,9 +51,9 @@ def test_legacy_sum_within_pool_capacity(sc):
     s = L.decode(f, cap)
     assert s.header_ok == 1
     vals = [s.legacy[0], s.legacy[1], s.unattributed[0], s.unattributed[1]]
-    # Python 整数不会回绕：精确和必须不超过池容量
+    # Python ints do not wrap: the exact sum must not exceed pool capacity
     assert sum(vals) <= cap, (vals, cap)
-    # 与不截断结果对比：按顺序占用容量，不凭空增加、不回绕
+    # compare against the untruncated result: capacity is consumed in order, nothing appears from nowhere, no wrap-around
     full = L.decode(f, L.U64_MAX)
     raw = [full.legacy[0], full.legacy[1], full.unattributed[0], full.unattributed[1]]
     remain = cap
@@ -61,7 +61,7 @@ def test_legacy_sum_within_pool_capacity(sc):
         exp = min(want, remain)
         assert got == exp, (vals, raw, cap)
         remain -= exp
-    # 池容量取 2^64-1 时，旧占用 = 可读条目层级字节和（饱和），且同样受总量上限约束
+    # with capacity 2^64-1, old usage = the saturating sum of readable entries' per-tier bytes, still bounded by the total cap
     remain = L.U64_MAX
     for t in range(L.JNL_TIERS):
         raw_t = min(sum(e.bytes for k, e in state.items() if k not in bad and e.tier == t), L.U64_MAX)

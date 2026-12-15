@@ -1,7 +1,7 @@
-"""Feature: aimem-restart-reclaim, Property 1: 日志编解码往返
+"""Feature: aimem-restart-reclaim, Property 1: journal encode/decode round-trip
 
-任意槽位集合写入任意条目内容、任意 unattributed 值，经 jnl_put/jnl_clear 后，
-jnl_decode 得到的可读条目集合、每条内容、按层级字节和与写入状态完全一致，且 ncorrupt == 0。
+For any set of slots written with any entry contents and any unattributed value, after jnl_put/jnl_clear,
+jnl_decode's readable entry set, each entry's content, and the per-tier byte sums exactly match the written state, with ncorrupt == 0.
 
 **Validates: Requirements 2.4**
 """
@@ -9,7 +9,7 @@ from hypothesis import given, settings, strategies as st
 
 import aimem_logic as L
 
-# 操作序列：put(slot, entry) / clear(slot) / 设置 unattributed
+# operation sequence: put(slot, entry) / clear(slot) / set unattributed
 op_st = st.one_of(
     st.tuples(st.just("put"), L.slot_st, L.entry_st()),
     st.tuples(st.just("clear"), L.slot_st),
@@ -18,23 +18,23 @@ op_st = st.one_of(
 
 
 def _check(f, model, ua, lost):
-    """解码后与参考模型逐项比对。"""
-    s = L.decode(f)  # 池容量取 2^64-1，不触发截断
+    """compare the decode result against the reference model item by item."""
+    s = L.decode(f)  # capacity 2^64-1, so no truncation is triggered
     assert s.header_ok == 1
     assert s.ncorrupt == 0
     assert s.lost_count == lost
     assert L.summary_entries(s) == {k: L.entry_key(v) for k, v in model.items()}
-    # 按层级字节和
+    # per-tier byte sums
     for t in range(L.JNL_TIERS):
         assert s.legacy[t] == sum(v.bytes for v in model.values() if v.tier == t)
         assert s.unattributed[t] == ua[t]
-    # 头部汇总的 total_bytes 与可读条目一致（两份副本）
+    # the header's total_bytes matches the readable entries (both copies)
     for c in range(2):
         h = f.copy[c].hdr
         assert h.crc == L.lib.jnl_header_crc(L.ctypes.byref(h))
         for t in range(L.JNL_TIERS):
             assert h.total_bytes[t] == s.legacy[t]
-    # 两份副本中每个有效条目的 crc 都正确、valid 置位
+    # every valid entry in both copies has a correct crc and its valid flag set
     for slot in model:
         for c in range(2):
             e = f.copy[c].e[slot]
@@ -46,7 +46,7 @@ def _check(f, model, ua, lost):
 @given(state=L.state_st(), ua=st.tuples(L.small_bytes, L.small_bytes),
        lost=st.integers(0, 2**32 - 2))
 def test_roundtrip_static_state(state, ua, lost):
-    """Feature: aimem-restart-reclaim, Property 1: 静态状态写入后解码一致。"""
+    """Feature: aimem-restart-reclaim, Property 1: decoding is consistent after writing a static state."""
     f = L.build_file(state, ua=ua, lost_count=lost)
     _check(f, state, ua, lost)
 
@@ -54,7 +54,7 @@ def test_roundtrip_static_state(state, ua, lost):
 @settings(max_examples=300, deadline=None)
 @given(ops=st.lists(op_st, max_size=40))
 def test_roundtrip_op_sequence(ops):
-    """Feature: aimem-restart-reclaim, Property 1: 任意 put/clear/设置 unattributed 序列后解码与模型一致。"""
+    """Feature: aimem-restart-reclaim, Property 1: after any put/clear/set-unattributed sequence, decode matches the model."""
     f = L.new_file(0)
     model, ua = {}, (0, 0)
     for op in ops:
@@ -73,7 +73,7 @@ def test_roundtrip_op_sequence(ops):
 @settings(max_examples=200, deadline=None)
 @given(state=L.state_st(max_entries=16))
 def test_roundtrip_seq_monotonic(state):
-    """Feature: aimem-restart-reclaim, Property 1: 每次写入后 seq 严格递增（后写的条目 seq 更大）。"""
+    """Feature: aimem-restart-reclaim, Property 1: seq strictly increases on each write (a later entry has a larger seq)."""
     f = L.new_file(0)
     last = 0
     for slot, e in state.items():

@@ -1,10 +1,10 @@
 #!/bin/sh
-# T29 旧版（JNL_VERSION=1，条目 576 字节）日志文件兼容行为（目标机上运行）：sh /data/t29_old_journal.sh <run号>
-# 旧版日志文件总大小 221328 字节，新版 224400 字节。驱动按文件大小判断格式，不符则整体重建并 journal_lost +1。
-# 两种旧版文件：A 段 全零内容；B 段 前 8 字节写入魔数 AIMJ 与 version=1，其余随机（不是真正旧版驱动生成的文件，只验证按大小判定的路径）。
-# 每段检查：驱动能启动、日志出现 size mismatch 提示、aimemctl 的 journal_lost=1、重启后文件为新版大小，
-# 再重启一次驱动，确认 journal_lost 不被重复累加且新日志可正常解码。
-# 另检查 level 行：重建后、root ack 前为 critical，ack 后不再 critical（原先只按代码推断，未实测）。
+# T29 compatibility behavior with an old (JNL_VERSION=1, 576-byte entries) journal file (runs on the target): sh /data/t29_old_journal.sh <run#>
+# The old journal file is 221328 bytes total, the new one 224400. The driver decides the format by file size; a mismatch triggers a full rebuild and journal_lost +1.
+# Two old-file variants: phase A all-zero content; phase B writes the magic AIMJ and version=1 in the first 8 bytes with the rest random (not a file a real old driver produced, only exercising the size-based decision path).
+# Each phase checks: the driver starts, the log shows a size mismatch notice, aimemctl's journal_lost=1, the file is the new size after restart,
+# then restarts the driver once more to confirm journal_lost is not incremented again and the new journal decodes fine.
+# Also checks the level line: critical after rebuild and before root ack, no longer critical after ack (previously only inferred from the code, not measured).
 D=/data
 E=$D/evidence
 RUN=${1:?need run}
@@ -13,46 +13,46 @@ L=$E/T29_run$RUN.log
 J=/dev/shmem/aimem_journal
 cd $D
 stop_all() { slay -9 -f aimem_demo 2>/dev/null; slay -f devm-aimem 2>/dev/null; sleep 1; }
-start_driver() {   # $1 = 日志标签
+start_driver() {   # $1 = log label
     ./devm-aimem -c $CONF > $E/T29_driver_$1_run$RUN.log 2>&1 &
     n=0; while [ ! -e /dev/aimem ] && [ $n -lt 30 ]; do sleep 1; n=$((n+1)); done
     sleep 1
 }
-{ echo "# T29: 旧版日志文件兼容"; echo "配置: $CONF"; uname -a; date; echo; } > $L
+{ echo "# T29: old journal file compatibility"; echo "config: $CONF"; uname -a; date; echo; } > $L
 PASS=0
-seg() {   # $1=标签 $2=构造旧文件的命令
+seg() {   # $1=label $2=command that builds the old file
     echo "## $1" >> $L
     stop_all
     rm -f $J
     eval "$2"
-    echo "旧文件大小: $(ls -l $J | awk '{print $5}') 字节" >> $L
+    echo "old file size: $(ls -l $J | awk '{print $5}') bytes" >> $L
     start_driver "$3"
-    echo "--- 驱动日志 journal 行" >> $L
+    echo "--- journal lines in the driver log" >> $L
     grep journal $E/T29_driver_$3_run$RUN.log >> $L
     ./aimemctl status | grep -E '^recovery' >> $L
     LOST1=$(./aimemctl recovery 2>&1 | grep '^journal_lost' | cut -d= -f2)
     SZ=$(ls -l $J | awk '{print $5}')
-    echo "重建后文件大小: $SZ 字节（新版应为 224400）  journal_lost=$LOST1（应为 1）" >> $L
-    # 级别检查：旧格式日志被重建后、root ack 前为 critical；ack 后不再 critical（读 /dev/aimem 时重算级别）
+    echo "file size after rebuild: $SZ bytes (new format should be 224400)  journal_lost=$LOST1 (should be 1)" >> $L
+    # level check: after an old-format journal is rebuilt it is critical before root ack; no longer critical after ack (the level is recomputed when /dev/aimem is read)
     LV1=$(grep '^level' /dev/aimem | awk '{print $2}')
     ./aimemctl recovery ack >> $L 2>&1
     LV2=$(grep '^level' /dev/aimem | awk '{print $2}')
-    echo "level: ack 前=$LV1（应为 critical） ack 后=$LV2（应不是 critical）" >> $L
+    echo "level: before ack=$LV1 (should be critical) after ack=$LV2 (should not be critical)" >> $L
     LVOK=0; [ "$LV1" = critical ] && [ "$LV2" != critical ] && LVOK=1
     stop_all
     start_driver "$3"b
-    echo "--- 第二次重启（新版文件）驱动日志 journal 行" >> $L
+    echo "--- journal lines in the driver log for the second restart (new-format file)" >> $L
     grep journal $E/T29_driver_$3b_run$RUN.log >> $L
     LOST2=$(./aimemctl recovery 2>&1 | grep '^journal_lost' | cut -d= -f2)
-    echo "第二次重启后 journal_lost=$LOST2（应仍为 1，不重复累加）" >> $L
+    echo "journal_lost after the second restart=$LOST2 (should still be 1, not incremented again)" >> $L
     ok=0
     [ "$SZ" = 224400 ] && [ "$LOST1" = 1 ] && [ "$LOST2" = 1 ] && grep -q 'size 221328 != 224400' $E/T29_driver_$3_run$RUN.log && [ "$LVOK" = 1 ] && ok=1
-    echo "判定 $3: $ok" >> $L
+    echo "verdict $3: $ok" >> $L
     echo >> $L
     stop_all
     PASS=$((PASS + ok))
 }
-seg "A 段：旧大小全零文件" "dd if=/dev/zero of=$J bs=221328 count=1 2>/dev/null" A
-seg "B 段：旧大小、含旧版魔数与 version=1 头外观的文件" "dd if=/dev/urandom of=$J bs=221328 count=1 2>/dev/null; printf 'AIMJ\\001\\000\\000\\000' | dd of=$J bs=1 count=8 conv=notrunc 2>/dev/null" B
+seg "phase A: old-size all-zero file" "dd if=/dev/zero of=$J bs=221328 count=1 2>/dev/null" A
+seg "phase B: old-size file with the old magic and a version=1 header appearance" "dd if=/dev/urandom of=$J bs=221328 count=1 2>/dev/null; printf 'AIMJ\\001\\000\\000\\000' | dd of=$J bs=1 count=8 conv=notrunc 2>/dev/null" B
 rm -f $J
 echo "### T29 SUMMARY pass=$PASS/2" | tee -a $L
